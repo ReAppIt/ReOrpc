@@ -12,8 +12,9 @@
   },
   "dependencies": {
     "@orpc/client": "2.0.0-beta.55",
+    "@orpc/experimental-openapi-inference": "2.0.0-beta.55",
     "@orpc/server": "2.0.0-beta.55",
-    "re-orpc-spec": "workspace:*",
+    "@orpc/zod": "2.0.0-beta.55",
     "zod": "4.6.7"
   },
   "devDependencies": {

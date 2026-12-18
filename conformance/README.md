@@ -18,7 +18,16 @@ and serves until killed (`SIGINT` / `SIGTERM`).
 
 - oRPC `RPCHandler` prefix: `/rpc`
 - Non-oRPC plain HTTP routes: `/plain/*`
-- Generated spec: `spec.json` (refresh with `pnpm exec re-orpc-spec router.ts#router --out spec.json`)
+- Generated spec: `spec.json` (refresh with `node spec.ts > spec.json`)
+
+## Files
+
+- `router.ts` — oRPC router covering every value, schema, inferred type, HTTP, error, retry, stream, and live-query case.
+- `server.ts` — Node HTTP server mounting `RPCHandler` at `/rpc` and plain routes at `/plain/*`.
+- `state.ts` — In-memory state for retry counters, live-query subscribers, counters, and open stream tracking.
+- `spec.ts` — Generates the router's OpenAPI 3.2 JSON with `@orpc/experimental-openapi-inference` and `@orpc/zod`, printing to stdout.
+- `spec.json` — Committed OpenAPI document written by `node spec.ts > spec.json`.
+- `test/conformance.test.ts` — Node tests checking spec freshness, server startup, every procedure through `@orpc/client`, and the plain HTTP routes.
 
 ## oRPC Procedures (`/rpc/<namespace>/<procedure>`)
 
@@ -26,23 +35,23 @@ Every procedure accepts `POST` (and `PUT`/`PATCH`/`DELETE`). Only `http.getAllow
 
 ### `values`
 
-| Procedure | Input | Output | Spec / Mark | Purpose |
+| Procedure | Input | Output | Spec | Purpose |
 | --- | --- | --- | --- | --- |
-| `values.echo` | `any` | `any` | schema, `x-re-orpc: {"input":"any","output":"any"}` | Echoes any value as-is, alone or nested: `undefined`, `null`, `bool`, `int`, `double`, `NaN`, `±Infinity`, `BigInt`, `Date`, invalid `Date`, `URL`, `Set`, `Map`, objects, arrays. |
+| `values.echo` | `any` (no `requestBody`) | `any` (empty `content`) | schema | Pins the untyped named input (`Object? input = undefined`) and `Future<Object?>` output; echoes any value as-is, alone or nested: `undefined`, `null`, `bool`, `int`, `double`, `NaN`, `±Infinity`, `BigInt`, `Date`, invalid `Date`, `URL`, `Set`, `Map`, objects, arrays. |
 | `values.natives` | `{ count: bigint, when: Date, tags: Set<string>, lookup: Map<string, Date> }` | `{ count, when, tags, lookup, url, nan, inf, negInf, nested: { dates: Set<Date>, byId: Map<bigint, URL> } }` | inferred | Typed native values including inferred `URL` (`x-native-type: "url"`), `NaN`, `±Infinity`, and nested `Set`/`Map`. |
-| `values.nothing` | none | none (`void`) | inferred (empty `content`, no mark) | No input and no output (empty body). |
-| `values.ping` | none | `void` | schema, `x-re-orpc: {"output":"void"}` | No input and schema-marked `void` output. |
+| `values.nothing` | none | none (empty `content`) | inferred | No input and no output (empty body; `Future<Object?>` in Dart). |
+| `values.ping` | none | `void` (empty `content`) | schema | No input and `z.void()` output (empty `content`; `Future<Object?>` in Dart). |
 
 ### `schemas`
 
-| Procedure | Input | Output | Spec / Mark | Purpose |
+| Procedure | Input | Output | Spec | Purpose |
 | --- | --- | --- | --- | --- |
-| `schemas.voidOut` | none | `void` | schema, `x-re-orpc: {"output":"void"}` | Tests `void` output mark. |
-| `schemas.undefinedOut` | none | `undefined` | schema, `x-re-orpc: {"output":"void"}` | Tests `z.undefined()` output mark. |
-| `schemas.anyOut` | `any` | `any` | schema, `x-re-orpc: {"input":"any","output":"any"}` | Tests `any` output mark. |
-| `schemas.optionalOut` | `{ present: bool }` | `Profile?` | schema, `x-re-orpc: {"output":"optional"}` | Returns `Profile` when `present` is true, else `undefined`. |
-| `schemas.nullableOut` | `{ present: bool }` | `Profile \| null` | schema | Returns `Profile` when `present` is true, else `null`. |
-| `schemas.nullOut` | none | `null` | schema | Returns `null`. |
+| `schemas.voidOut` | none | `void` (empty `content`) | schema | Tests `z.void()` output (empty `content`; `Future<Object?>` in Dart). |
+| `schemas.undefinedOut` | none | `undefined` (empty `content`) | schema | Tests `z.undefined()` output (empty `content`; `Future<Object?>` in Dart). |
+| `schemas.anyOut` | `any` (no `requestBody`) | `any` (empty `content`) | schema | Pins the untyped named input (`Object? input = undefined`) and `Future<Object?>` output for `z.any()`. |
+| `schemas.optionalOut` | `{ present: bool }` | `Profile` (from `Profile.optional()`) | schema | Returns `Profile` when `present` is true, else `undefined`; pins that a missing result of an `.optional()` output fails in the Dart decoder with `FormatException`. |
+| `schemas.nullableOut` | `{ present: bool }` | `Profile \| null` | schema | Returns `Profile` when `present` is true, else `null` (`Future<Profile?>` in Dart). |
+| `schemas.nullOut` | none | `null` | schema | Returns `null` (`Future<void>` in Dart). |
 | `schemas.profile` | `{ id: string, since?: Date }` | `Profile` | schema (`$ref` component) | Named component with `string`, `enum`, `Date`, `BigInt`, `Set`, `nullish`, `number`, `int`, `bool`, `record`, `Map`. |
 | `schemas.optionalInput` | `{ label: string }?` | `string` | schema | Optional input; defaults to `'default'`. |
 | `schemas.union` | `{ kind: 'text', body: string } \| { kind: 'metric', value: number }` | same | schema (`oneOf`) | Zod discriminated union. |
@@ -51,7 +60,7 @@ Every procedure accepts `POST` (and `PUT`/`PATCH`/`DELETE`). Only `http.getAllow
 
 ### `inferred`
 
-All procedures here omit `.output()` so `re-orpc-spec` infers their output types via TypeScript 7.
+All procedures here omit `.output()` so `@orpc/experimental-openapi-inference` infers their output types from TypeScript.
 
 | Procedure | Input | Output | Purpose |
 | --- | --- | --- | --- |
@@ -61,8 +70,8 @@ All procedures here omit `.output()` so `re-orpc-spec` infers their output types
 | `inferred.shape` | `{ kind: 'circle' \| 'square' }` | `Shape` (`anyOf` tagged by `kind`) | Inferred discriminated union. |
 | `inferred.maybeRecord` | `{ found: bool }` | `TaskRecord \| null` | Inferred `TaskRecord \| undefined` (serialized as nullable). |
 | `inferred.unionOther` | `{ asNumber: bool }` | `string \| number` | Non-tagged union. |
-| `inferred.unknownOut` | none | `unknown` (empty `content`, no mark) | Returns `{ opaque: true }` with empty OpenAPI content and no mark. |
-| `inferred.asyncNothing` | none | `Promise<void>` (empty `content`, no mark) | Async handler returning nothing. |
+| `inferred.unknownOut` | none | `unknown` (empty `content`) | Returns `{ opaque: true }` with empty OpenAPI content (`Future<Object?>` in Dart). |
+| `inferred.asyncNothing` | none | `Promise<void>` (empty `content`) | Async handler returning nothing (`Future<Object?>` in Dart). |
 
 ### `http`
 
@@ -85,9 +94,9 @@ All retry procedures key their attempt counter on caller-supplied `key` so concu
 
 | Procedure | Input | Output | Purpose |
 | --- | --- | --- | --- |
-| `retry.failThenSucceed` | `{ key: string, failCount: int, code?: string }` | `{ key: string, attempts: int }` (inferred) | Fails `failCount` times with `ORPCError(code)` (default `INTERNAL_SERVER_ERROR` / 500; pass `BAD_REQUEST` / `TIMEOUT` / `TOO_MANY_REQUESTS` to test status filtering), then succeeds. |
-| `retry.retryAfter` | `{ key: string, failCount?: int, status?: 'TOO_MANY_REQUESTS' \| 'SERVICE_UNAVAILABLE' \| 'INTERNAL_SERVER_ERROR', retryAfter?: string }` | `{ key: string, attempts: int }` (inferred) | Fails `failCount` times (default 1) with status 429, 503, or 500 and sets `retry-after: retryAfter` when provided, then succeeds. |
-| `retry.slow` | `{ delayMs: int }` | `{ waitedMs: int }` (inferred) | Sleeps `delayMs` (abortable via request disconnect) before returning. For `TimeoutLinkPlugin` and `CancelToken`. |
+| `retry.failThenSucceed` | `{ key: string, failCount: int, code?: string }` | `{ key: string, attempts: number }` (inferred) | Fails `failCount` times with `ORPCError(code)` (default `INTERNAL_SERVER_ERROR` / 500; pass `BAD_REQUEST` / `TIMEOUT` / `TOO_MANY_REQUESTS` to test status filtering), then succeeds. |
+| `retry.retryAfter` | `{ key: string, failCount?: int, status?: 'TOO_MANY_REQUESTS' \| 'SERVICE_UNAVAILABLE' \| 'INTERNAL_SERVER_ERROR', retryAfter?: string }` | `{ key: string, attempts: number }` (inferred) | Fails `failCount` times (default 1) with status 429, 503, or 500 and sets `retry-after: retryAfter` when provided, then succeeds. |
+| `retry.slow` | `{ delayMs: int }` | `{ waitedMs: number }` (inferred) | Sleeps `delayMs` (abortable via request disconnect) before returning. For `TimeoutLinkPlugin` and `CancelToken`. |
 
 ### `streams`
 
@@ -97,8 +106,8 @@ All stream procedures are tracked by `/plain/open-streams`.
 | --- | --- | --- | --- | --- |
 | `streams.ticks` | `{ count?: int, delayMs?: int, retryMs?: int }?` | yields `{ n: int, at: Date }` with `id: String(n)` and optional `retry: retryMs`; returns `{ total: int }` | schema (`asyncIteratorObject`) | Event metadata (`id`, `retry`), native `Date`, `event: close` return value, and resuming from `last-event-id` (`start = Number(lastEventId ?? 0) + 1`). |
 | `streams.withError` | `{ yieldBeforeError?: int, code?: string }?` | yields `{ n: int }` with `id`, then throws `ORPCError(code, { data: { at: Date } })` | schema (`asyncIteratorObject`) | `event: error` carrying an `ORPCError` with native `Date`. |
-| `streams.resumable` | `{ key: string, total?: int, failAfter?: int, retryMs?: int }` | yields `StreamTick` (`{ seq: int, at: Date }`) with `id` and `retry`; returns `{ resumedFrom: string \| null, delivered: int }` | inferred | First connection for `key` yields `failAfter` events then throws `SERVICE_UNAVAILABLE`; reconnect with `last-event-id` yields the remaining events through `total` without gaps. |
-| `streams.endless` | `{ intervalMs?: int }?` | yields `{ seq: int }` forever until cancelled; returns `void` | inferred | Cancellation and `/plain/open-streams` leak check. |
+| `streams.resumable` | `{ key: string, total?: int, failAfter?: int, retryMs?: int }` | yields `StreamTick` (`{ seq: int, at: Date }`) with `id` and `retry`; returns `{ resumedFrom: string \| null, delivered: number }` | inferred | First connection for `key` yields `failAfter` events then throws `SERVICE_UNAVAILABLE`; reconnect with `last-event-id` yields the remaining events through `total` without gaps. |
+| `streams.endless` | `{ intervalMs?: int }?` | yields `{ seq: number }` forever until cancelled; returns `void` | inferred | Cancellation and `/plain/open-streams` leak check. |
 
 ### `live`
 
@@ -106,8 +115,8 @@ All stream procedures are tracked by `/plain/open-streams`.
 | --- | --- | --- | --- | --- |
 | `live.changes` | none | yields `{ namespaces: string[] }` immediately with `['*']`, then every broadcast until cancelled | inferred | Live queries invalidation stream (tracked by `/plain/open-streams`). |
 | `live.notify` | `{ namespaces: string[] }` | `{ listeners: int }` | schema | Broadcasts `namespaces` to all open `live.changes` streams. |
-| `live.getCounter` | `{ name: string }` | `{ name: string, value: int }` | inferred | Reads a named server counter for `LiveQueries.watch` fetches. |
-| `live.bumpCounter` | `{ name: string, delta?: int, notify?: bool }` | `{ name: string, value: int }` | inferred | Increments counter and (by default) broadcasts `[name]` on `live.changes`. |
+| `live.getCounter` | `{ name: string }` | `{ name: string, value: number }` | inferred | Reads a named server counter for `LiveQueries.watch` fetches. |
+| `live.bumpCounter` | `{ name: string, delta?: int, notify?: bool }` | `{ name: string, value: number }` | inferred | Increments counter and (by default) broadcasts `[name]` on `live.changes`. |
 
 ## Plain HTTP Routes (Non-oRPC)
 

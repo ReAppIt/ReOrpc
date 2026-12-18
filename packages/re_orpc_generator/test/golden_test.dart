@@ -505,6 +505,62 @@ final String _edgeCasesSpec = jsonEncode({
         },
       },
     },
+    '/u/ping': {
+      'post': {
+        'operationId': 'u.ping',
+        'responses': {
+          '200': {'description': 'OK', 'content': <String, Object?>{}},
+        },
+      },
+    },
+    '/u/undefined': {
+      'post': {
+        'operationId': 'u.undefined',
+        'responses': {
+          '200': {'description': 'OK', 'content': <String, Object?>{}},
+        },
+      },
+    },
+    '/a.b/c': {
+      'post': {
+        'operationId': 'a.b.c',
+        'responses': {
+          '200': {'description': 'OK', 'content': <String, Object?>{}},
+        },
+      },
+    },
+    '/x-y/get': {
+      'post': {
+        'operationId': 'x-y.get',
+        'responses': {
+          '200': {'description': 'OK', 'content': <String, Object?>{}},
+        },
+      },
+    },
+    '/caf%C3%A9/get': {
+      'post': {
+        'operationId': 'café.get',
+        'responses': {
+          '200': {'description': 'OK', 'content': <String, Object?>{}},
+        },
+      },
+    },
+    '/caf/get': {
+      'post': {
+        'operationId': 'caf.get',
+        'responses': {
+          '200': {'description': 'OK', 'content': <String, Object?>{}},
+        },
+      },
+    },
+    '/2fa/verify': {
+      'post': {
+        'operationId': '2fa.verify',
+        'responses': {
+          '200': {'description': 'OK', 'content': <String, Object?>{}},
+        },
+      },
+    },
   },
 });
 

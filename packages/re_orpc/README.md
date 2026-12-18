@@ -35,18 +35,77 @@ In a Flutter app, run `flutter pub add` with the same package names.
 
 ## Backend setup
 
-1. Run [`re-orpc-spec`](https://github.com/ReAppIt/ReOrpc/tree/main/packages/re_orpc_spec)
-   against your TypeScript router or contract:
-   `re-orpc-spec src/router.ts#router --out ../app/orpc/spec.json`
-2. Commit `orpc/spec.json` in your Dart package, list it under `sources` in
-   `build.yaml`, and annotate a library with `@ORPCApi('orpc/spec.json')`.
-3. Run `dart run build_runner build` to generate `api.g.dart`.
+`re_orpc_generator` reads the OpenAPI document written by oRPC's
+`OpenAPIGenerator` (see the
+[oRPC OpenAPI specification docs](https://orpc.dev/docs/openapi/specification);
+leave the OpenAPI version at oRPC's default, 3.2). oRPC ships no CLI command to
+write the file, so run a small script in your backend (Node 24 executes `.ts`
+files directly with `node spec.ts`):
 
-See the [`re-orpc-spec` README](https://github.com/ReAppIt/ReOrpc/tree/main/packages/re_orpc_spec)
-for backend installation and options, the
-[`re_orpc_generator` README](https://pub.dev/packages/re_orpc_generator) for
-`build.yaml` and the schema mapping, and [example](example) for a complete
-generated client tested against a real oRPC 2 server.
+```ts
+import { writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+import { OpenAPIGenerator } from '@orpc/experimental-openapi-inference'
+import { ZodToJsonSchemaConverter } from '@orpc/zod'
+
+import { router } from './router.ts'
+
+const generator = new OpenAPIGenerator({ converters: [new ZodToJsonSchemaConverter()] })
+const spec = await generator.generate(router, {
+  source: { file: fileURLToPath(new URL('./router.ts', import.meta.url)), export: 'router' },
+})
+
+await writeFile('orpc/spec.json', `${JSON.stringify(spec, null, 2)}\n`)
+```
+
+- `@orpc/experimental-openapi-inference` reads the types TypeScript infers from
+  the router's source file (`source.file`, `source.export`), so a procedure
+  needs no `.output()` to produce a typed Dart result. It brings its own
+  `typescript`; oRPC calls it experimental.
+- The plain generator works too: import `OpenAPIGenerator` from `@orpc/openapi`
+  with the same constructor and call `await generator.generate(router)` without
+  `source`. A procedure without `.output()` then has an untyped `Future<Object?>`
+  result in Dart.
+- `@orpc/zod` converts Zod schemas. Keep all `@orpc/*` packages on one version.
+- Commit the generated file in your Dart or Flutter app at `orpc/spec.json`,
+  list it under `sources` in `build.yaml`, annotate a library with
+  `@ORPCApi('orpc/spec.json')`, and run `dart run build_runner build` to
+  generate `api.g.dart`.
+
+### Router rules
+
+Because `re_orpc_generator` reads oRPC's plain OpenAPI document, keep these
+rules in mind when defining procedures:
+
+- **Default route:** a procedure is generated when it stays on its default
+  route: `POST`, no path, query, or header parameters, `200` as its only success
+  status, and no response headers. A procedure given a custom route for the
+  OpenAPI handler (`openapi()` metadata with a method, a path, an
+  `operationId`, another success status, or a `detailed` input or output
+  structure with parameters or headers) is skipped with a build warning naming
+  it; the rest of the client is still generated. A router prefix is fine.
+- **No input or untyped input:** a procedure without input and one whose input
+  takes any value (`z.any()`, `z.unknown()`) both emit no request body. Both
+  generate a named, untyped `input` defaulting to `undefined`:
+  `api.values.ping()` or `api.values.echo(input: value)`.
+- **Untyped or empty output:** a result with no schema in the document (a
+  handler returning nothing, `any`, or `unknown`, or the output schemas
+  `z.void()`, `z.undefined()`, `z.any()`, `z.unknown()`) generates
+  `Future<Object?>`. An output schema of only `null` generates `Future<void>`.
+- **Optional output:** `.output(X.optional())` is written as plain `X` in the
+  document, so when such a procedure returns nothing the Dart call throws a
+  `FormatException` naming the procedure. Use `.output(X.nullable())`, or omit
+  `.output()` and return `X | undefined` with
+  `@orpc/experimental-openapi-inference`; both generate `Future<X?>`.
+- **Undetectable routes:** two cases cannot be detected from the document and
+  silently produce wrong types: a `detailed` input or output structure that
+  only has a `body`, and a custom `operationId` that equals a custom path.
+
+See the [`re_orpc_generator` README](https://pub.dev/packages/re_orpc_generator)
+for `build.yaml`, `@ORPCApi` options, and the full schema mapping, and
+[example](example) for a complete generated client tested against a real oRPC 2
+server.
 
 ## Usage
 
@@ -162,12 +221,13 @@ print('${natives.count} ${natives.url} ${natives.nan.isNaN}');
 
 ```dart
 final echoedMap = await api.values.echo(
-  RPCMap<Object?, Object?>({BigInt.two: Uri.parse('https://example.com')}),
+  input: RPCMap<Object?, Object?>({
+    BigInt.two: Uri.parse('https://example.com'),
+  }),
 );
-final echoedObj = await api.values.echo(<String, Object?>{
-  'kept': null,
-  'omitted': undefined,
-});
+final echoedObj = await api.values.echo(
+  input: <String, Object?>{'kept': null, 'omitted': undefined},
+);
 ```
 
 On generated objects, fields that are both optional and nullable have type

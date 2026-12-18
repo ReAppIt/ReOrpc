@@ -25,7 +25,6 @@ import { startConformanceServer, type StartedConformanceServer } from '../server
 const execFileAsync = promisify(execFile)
 
 const CONFORMANCE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const SPEC_BIN = path.join(CONFORMANCE_DIR, 'node_modules/.bin/re-orpc-spec')
 
 async function waitForOpenStreams(origin: string, expected: number, timeoutMs = 2000): Promise<void> {
   const deadline = Date.now() + timeoutMs
@@ -43,8 +42,8 @@ async function waitForOpenStreams(origin: string, expected: number, timeoutMs = 
 }
 
 describe('conformance spec freshness', () => {
-  it('matches re-orpc-spec output for router.ts#router', async () => {
-    const { stdout } = await execFileAsync(SPEC_BIN, ['router.ts#router'], {
+  it('matches the output of spec.ts', async () => {
+    const { stdout } = await execFileAsync(process.execPath, ['spec.ts'], {
       cwd: CONFORMANCE_DIR,
       maxBuffer: 10 * 1024 * 1024,
     })
@@ -52,7 +51,7 @@ describe('conformance spec freshness', () => {
     assert.equal(
       committed,
       stdout,
-      'conformance/spec.json is stale; run `pnpm exec re-orpc-spec router.ts#router --out spec.json`',
+      'conformance/spec.json is stale; run `node spec.ts > spec.json`',
     )
   })
 })

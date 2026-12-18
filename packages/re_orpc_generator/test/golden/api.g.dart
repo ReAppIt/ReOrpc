@@ -123,24 +123,28 @@ final class ApiInferred {
   final ORPCClient _client;
 
   /// Calls `inferred.asyncNothing`.
-  Future<Object?> asyncNothing({ClientOptions? options}) =>
-      callProcedure<Object?>(
-        _client,
-        const <String>['inferred', 'asyncNothing'],
-        _$undefined,
-        _$asAny,
-        options,
-      );
+  Future<Object?> asyncNothing({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<Object?>(
+    _client,
+    const <String>['inferred', 'asyncNothing'],
+    input,
+    _$asAny,
+    options,
+  );
 
   /// Calls `inferred.list`.
-  Future<List<TaskRecord>> list({ClientOptions? options}) =>
-      callProcedure<List<TaskRecord>>(
-        _client,
-        const <String>['inferred', 'list'],
-        _$undefined,
-        _$decodeInferredListOutput,
-        options,
-      );
+  Future<List<TaskRecord>> list({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<List<TaskRecord>>(
+    _client,
+    const <String>['inferred', 'list'],
+    input,
+    _$decodeInferredListOutput,
+    options,
+  );
 
   /// Calls `inferred.maybeRecord`.
   Future<TaskRecord?> maybeRecord(
@@ -201,14 +205,16 @@ final class ApiInferred {
   );
 
   /// Calls `inferred.unknownOut`.
-  Future<Object?> unknownOut({ClientOptions? options}) =>
-      callProcedure<Object?>(
-        _client,
-        const <String>['inferred', 'unknownOut'],
-        _$undefined,
-        _$asAny,
-        options,
-      );
+  Future<Object?> unknownOut({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<Object?>(
+    _client,
+    const <String>['inferred', 'unknownOut'],
+    input,
+    _$asAny,
+    options,
+  );
 }
 
 /// The `live` router.
@@ -230,15 +236,17 @@ final class ApiLive {
   );
 
   /// Calls `live.changes`.
-  ORPCStream<LiveChangesEvent, void> changes({ClientOptions? options}) =>
-      streamProcedure<LiveChangesEvent, void>(
-        _client,
-        const <String>['live', 'changes'],
-        _$undefined,
-        _$decodeLiveChangesEvent,
-        _$asVoid,
-        options,
-      );
+  ORPCStream<LiveChangesEvent, void> changes({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => streamProcedure<LiveChangesEvent, void>(
+    _client,
+    const <String>['live', 'changes'],
+    input,
+    _$decodeLiveChangesEvent,
+    _$asVoid,
+    options,
+  );
 
   /// Calls `live.getCounter`.
   Future<LiveGetCounterOutput> getCounter(
@@ -315,7 +323,7 @@ final class ApiSchemas {
   final ORPCClient _client;
 
   /// Calls `schemas.anyOut`.
-  Future<Object?> anyOut(Object? input, {ClientOptions? options}) =>
+  Future<Object?> anyOut({Object? input = undefined, ClientOptions? options}) =>
       callProcedure<Object?>(
         _client,
         const <String>['schemas', 'anyOut'],
@@ -325,13 +333,14 @@ final class ApiSchemas {
       );
 
   /// Calls `schemas.nullOut`.
-  Future<void> nullOut({ClientOptions? options}) => callProcedure<void>(
-    _client,
-    const <String>['schemas', 'nullOut'],
-    _$undefined,
-    _$asVoid,
-    options,
-  );
+  Future<void> nullOut({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<void>(
+        _client,
+        const <String>['schemas', 'nullOut'],
+        input,
+        _$asVoid,
+        options,
+      );
 
   /// Calls `schemas.nullableOut`.
   Future<Profile?> nullableOut(
@@ -358,14 +367,14 @@ final class ApiSchemas {
   );
 
   /// Calls `schemas.optionalOut`.
-  Future<Profile?> optionalOut(
+  Future<Profile> optionalOut(
     SchemasOptionalOutInput input, {
     ClientOptions? options,
-  }) => callProcedure<Profile?>(
+  }) => callProcedure<Profile>(
     _client,
     const <String>['schemas', 'optionalOut'],
     input,
-    _$decodeSchemasOptionalOutOutput,
+    _$decodeProfile,
     options,
   );
 
@@ -393,21 +402,25 @@ final class ApiSchemas {
 
   /// Calls `schemas.tupleAndRecord`.
   Future<SchemasTupleAndRecordOutput> tupleAndRecord({
+    Object? input = undefined,
     ClientOptions? options,
   }) => callProcedure<SchemasTupleAndRecordOutput>(
     _client,
     const <String>['schemas', 'tupleAndRecord'],
-    _$undefined,
+    input,
     _$decodeSchemasTupleAndRecordOutput,
     options,
   );
 
   /// Calls `schemas.undefinedOut`.
-  Future<void> undefinedOut({ClientOptions? options}) => callProcedure<void>(
+  Future<Object?> undefinedOut({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<Object?>(
     _client,
     const <String>['schemas', 'undefinedOut'],
-    _$undefined,
-    _$asVoid,
+    input,
+    _$asAny,
     options,
   );
 
@@ -424,11 +437,14 @@ final class ApiSchemas {
   );
 
   /// Calls `schemas.voidOut`.
-  Future<void> voidOut({ClientOptions? options}) => callProcedure<void>(
+  Future<Object?> voidOut({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<Object?>(
     _client,
     const <String>['schemas', 'voidOut'],
-    _$undefined,
-    _$asVoid,
+    input,
+    _$asAny,
     options,
   );
 }
@@ -499,7 +515,7 @@ final class ApiValues {
   final ORPCClient _client;
 
   /// Calls `values.echo`.
-  Future<Object?> echo(Object? input, {ClientOptions? options}) =>
+  Future<Object?> echo({Object? input = undefined, ClientOptions? options}) =>
       callProcedure<Object?>(
         _client,
         const <String>['values', 'echo'],
@@ -521,22 +537,26 @@ final class ApiValues {
   );
 
   /// Calls `values.nothing`.
-  Future<Object?> nothing({ClientOptions? options}) => callProcedure<Object?>(
+  Future<Object?> nothing({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<Object?>(
     _client,
     const <String>['values', 'nothing'],
-    _$undefined,
+    input,
     _$asAny,
     options,
   );
 
   /// Calls `values.ping`.
-  Future<void> ping({ClientOptions? options}) => callProcedure<void>(
-    _client,
-    const <String>['values', 'ping'],
-    _$undefined,
-    _$asVoid,
-    options,
-  );
+  Future<Object?> ping({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<Object?>(
+        _client,
+        const <String>['values', 'ping'],
+        input,
+        _$asAny,
+        options,
+      );
 }
 
 /// Typed errors for `errors.defined`.
@@ -1802,9 +1822,6 @@ Profile? _$decodeSchemasNullableOutOutput(Object? value) =>
 
 String _$decodeSchemasOptionalInputOutput(Object? value) =>
     _$asString(value, 'schemas.optionalInput');
-
-Profile? _$decodeSchemasOptionalOutOutput(Object? value) =>
-    value == null ? null : _$decodeProfile(value);
 
 ErrorsDefinedOutput _$decodeErrorsDefinedOutput(Object? value) {
   final map = _$asMap(value, 'ErrorsDefinedOutput');

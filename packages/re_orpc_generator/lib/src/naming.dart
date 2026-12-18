@@ -83,11 +83,19 @@ const Set<String> _enumReserved = {
 const Set<String> _methodReserved = {'callProcedure', 'streamProcedure'};
 
 final RegExp _nonAlnum = RegExp('[^A-Za-z0-9]+');
+final RegExp _nonAscii = RegExp(r'[^\x00-\x7f]', unicode: true);
 final RegExp _leadingDigit = RegExp('^[0-9]');
 final RegExp _leadingUnderscores = RegExp('^_+');
 
-List<String> _words(String s) =>
-    s.split(_nonAlnum).where((w) => w.isNotEmpty).toList();
+// A non-ASCII character becomes its own `uXXXX` word.
+List<String> _words(String s) => s
+    .replaceAllMapped(
+      _nonAscii,
+      (m) => ' u${m[0]!.runes.first.toRadixString(16).padLeft(4, '0')} ',
+    )
+    .split(_nonAlnum)
+    .where((w) => w.isNotEmpty)
+    .toList();
 
 // Lowercases the tail of an all-caps word like `NOT` -> `Not`, keeping
 // mixed-case words like `getUser` intact.

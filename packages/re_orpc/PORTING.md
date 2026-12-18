@@ -198,7 +198,10 @@ against the real `@orpc/server` `2.0.0-beta.55` in `conformance/`.
    release, checking the wire serializer, `RPCLinkCodec`, and event-stream
    decoder first.
 2. Apply matching changes to the Dart files and their unit tests.
-3. Bump `@orpc/*` in `packages/re_orpc_spec/package.json` and
-   `conformance/package.json`, regenerate `conformance/spec.json` and
+3. Bump `@orpc/*` (`@orpc/client`, `@orpc/server`, `@orpc/zod`, and
+   `@orpc/experimental-openapi-inference`) in `conformance/package.json`, run
+   `pnpm install`, regenerate `conformance/spec.json` with
+   `node spec.ts > spec.json` in `conformance/`, copy it to
+   `packages/re_orpc/example/orpc/spec.json`, rebuild
    `packages/re_orpc/example/`, and run the conformance suite.
 4. Update the pins above, the README version notes, and the changelogs.

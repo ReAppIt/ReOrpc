@@ -51,12 +51,14 @@ void main() {
   late RPCLink link;
   late Api api;
   final calledProcedures = <String>{};
+  Object? lastInput;
 
   Future<Object?> recordProcedure(
     ORPCClientInterceptorOptions options,
     Future<Object?> Function([ORPCClientInterceptorOptions? options]) next,
   ) {
     calledProcedures.add(options.path.join('.'));
+    lastInput = options.input;
     return next();
   }
 
@@ -115,35 +117,39 @@ void main() {
     test(
       'values.echo round-trips natives, nested values, and undefined vs null',
       () async {
-        expect(await api.values.echo(undefined), isNull);
-        expect(await api.values.echo(null), isNull);
-        expect(await api.values.echo(true), isTrue);
-        expect(await api.values.echo(42), 42);
-        expect(await api.values.echo(3.5), 3.5);
-        expect((await api.values.echo(double.nan))! as double, isNaN);
-        expect(await api.values.echo(double.infinity), double.infinity);
+        expect(await api.values.echo(), isNull);
+        expect(lastInput, same(undefined));
+        expect(await api.values.echo(input: undefined), isNull);
+        expect(lastInput, same(undefined));
+        expect(await api.values.echo(input: null), isNull);
+        expect(lastInput, isNull);
+        expect(await api.values.echo(input: true), isTrue);
+        expect(await api.values.echo(input: 42), 42);
+        expect(await api.values.echo(input: 3.5), 3.5);
+        expect((await api.values.echo(input: double.nan))! as double, isNaN);
+        expect(await api.values.echo(input: double.infinity), double.infinity);
         expect(
-          await api.values.echo(double.negativeInfinity),
+          await api.values.echo(input: double.negativeInfinity),
           double.negativeInfinity,
         );
 
         final big = BigInt.parse('-123456789012345678901234567890');
-        final echoedBig = await api.values.echo(big);
+        final echoedBig = await api.values.echo(input: big);
         expect(echoedBig, isA<BigInt>());
         expect(echoedBig, big);
 
         final dt = DateTime.utc(2025, 3, 4, 5, 6, 7, 890);
-        final echoedDt = await api.values.echo(dt);
+        final echoedDt = await api.values.echo(input: dt);
         expect(echoedDt, isA<DateTime>());
         expect(echoedDt, dt);
 
         final url = Uri.parse('https://example.com/path?a=1#frag');
-        final echoedUrl = await api.values.echo(url);
+        final echoedUrl = await api.values.echo(input: url);
         expect(echoedUrl, isA<Uri>());
         expect(echoedUrl, url);
 
         final setVal = <Object?>{'one', BigInt.from(2), dt};
-        final echoedSet = await api.values.echo(setVal);
+        final echoedSet = await api.values.echo(input: setVal);
         expect(echoedSet, isA<Set<Object?>>());
         expect((echoedSet! as Set<Object?>).toList(), [
           'one',
@@ -152,19 +158,21 @@ void main() {
         ]);
 
         final mapVal = RPCMap<Object?, Object?>({BigInt.two: url, 'when': dt});
-        final echoedMap = await api.values.echo(mapVal);
+        final echoedMap = await api.values.echo(input: mapVal);
         expect(echoedMap, isA<RPCMap<Object?, Object?>>());
         expect(echoedMap, {BigInt.two: url, 'when': dt});
 
         // Object properties with `undefined` are omitted while `null` stays.
         final echoedObj =
-            await api.values.echo(<String, Object?>{
-                  'kept': null,
-                  'omitted': undefined,
-                  'nested': <String, Object?>{
-                    'list': <Object?>[undefined, null, 1],
+            await api.values.echo(
+                  input: <String, Object?>{
+                    'kept': null,
+                    'omitted': undefined,
+                    'nested': <String, Object?>{
+                      'list': <Object?>[undefined, null, 1],
+                    },
                   },
-                })
+                )
                 as Map<String, Object?>;
         expect(echoedObj.containsKey('kept'), isTrue);
         expect(echoedObj['kept'], isNull);
@@ -176,11 +184,13 @@ void main() {
     );
 
     test(
-      'values.nothing and values.ping handle unmarked and void outputs',
+      'values.nothing and values.ping return Object? for empty content',
       () async {
-        expect(await api.values.nothing(), isNull);
-        final Future<void> ping = api.values.ping();
-        await ping;
+        final Future<Object?> nothing = api.values.nothing();
+        final Future<Object?> ping = api.values.ping();
+        expect(await nothing, isNull);
+        expect(await ping, isNull);
+        expect(lastInput, same(undefined));
       },
     );
   });
@@ -219,32 +229,44 @@ void main() {
     );
 
     test(
-      'void, undefined, null, any, optional, and nullable output marks',
+      'void, undefined, null, any, optional, and nullable outputs',
       () async {
-        final Future<void> voidCall = api.schemas.voidOut();
-        final Future<void> undefCall = api.schemas.undefinedOut();
+        final Future<Object?> voidCall = api.schemas.voidOut();
+        final Future<Object?> undefCall = api.schemas.undefinedOut();
         final Future<void> nullCall = api.schemas.nullOut();
-        await Future.wait([voidCall, undefCall, nullCall]);
+        expect(await voidCall, isNull);
+        expect(await undefCall, isNull);
+        await nullCall;
 
-        expect(await api.schemas.anyOut(null), isNull);
-        expect(await api.schemas.anyOut(undefined), isNull);
-        expect(await api.schemas.anyOut('hello'), 'hello');
+        expect(await api.schemas.anyOut(), isNull);
+        expect(lastInput, same(undefined));
+        expect(await api.schemas.anyOut(input: null), isNull);
+        expect(lastInput, isNull);
+        expect(await api.schemas.anyOut(input: undefined), isNull);
+        expect(lastInput, same(undefined));
+        expect(await api.schemas.anyOut(input: 'hello'), 'hello');
         expect(
-          await api.schemas.anyOut(<String, Object?>{'n': BigInt.from(9)}),
+          await api.schemas.anyOut(
+            input: <String, Object?>{'n': BigInt.from(9)},
+          ),
           {'n': BigInt.from(9)},
         );
 
-        expect(
-          await api.schemas.optionalOut(
-            SchemasOptionalOutInput(present: false),
+        await expectLater(
+          api.schemas.optionalOut(SchemasOptionalOutInput(present: false)),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              startsWith('schemas.optionalOut: '),
+            ),
           ),
-          isNull,
         );
-        final optProfile = await api.schemas.optionalOut(
+        final Profile optProfile = await api.schemas.optionalOut(
           SchemasOptionalOutInput(present: true),
         );
-        expect(optProfile?.id, 'u1');
-        expect(optProfile?.name, 'Ada');
+        expect(optProfile.id, 'u1');
+        expect(optProfile.name, 'Ada');
 
         expect(
           await api.schemas.nullableOut(
@@ -252,7 +274,7 @@ void main() {
           ),
           isNull,
         );
-        final nullableProfile = await api.schemas.nullableOut(
+        final Profile? nullableProfile = await api.schemas.nullableOut(
           SchemasNullableOutInput(present: true),
         );
         expect(nullableProfile?.id, 'u1');

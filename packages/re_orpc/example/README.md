@@ -22,10 +22,11 @@ dart run bin/main.dart http://127.0.0.1:<port>
 
 ## Regenerate the spec and client
 
-From `conformance/`:
+`orpc/spec.json` is a copy of `conformance/spec.json`. From `conformance/`:
 
 ```sh
-pnpm exec re-orpc-spec router.ts#router --out ../packages/re_orpc/example/orpc/spec.json
+node spec.ts > spec.json
+cp spec.json ../packages/re_orpc/example/orpc/spec.json
 ```
 
 Then from this directory:

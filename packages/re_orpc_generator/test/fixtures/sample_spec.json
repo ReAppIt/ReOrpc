@@ -459,9 +459,6 @@
             "description": "OK",
             "content": {}
           }
-        },
-        "x-re-orpc": {
-          "output": "void"
         }
       }
     },
@@ -473,9 +470,6 @@
             "description": "OK",
             "content": {}
           }
-        },
-        "x-re-orpc": {
-          "output": "void"
         }
       }
     },
@@ -504,9 +498,6 @@
             "description": "OK",
             "content": {}
           }
-        },
-        "x-re-orpc": {
-          "output": "any"
         }
       }
     },
@@ -533,9 +524,6 @@
               }
             }
           }
-        },
-        "x-re-orpc": {
-          "output": "optional"
         }
       }
     },

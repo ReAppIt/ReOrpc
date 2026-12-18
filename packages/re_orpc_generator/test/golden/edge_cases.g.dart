@@ -19,8 +19,14 @@ final class EdgeApi {
 
   final ORPCClient _client;
 
+  /// The `2fa` router.
+  EdgeApi$2fa get $2fa => EdgeApi$2fa._(_client);
+
   /// The `a` router.
   EdgeApiA get a => EdgeApiA._(_client);
+
+  /// The `a.b` router.
+  EdgeApiAB get aB => EdgeApiAB._(_client);
 
   /// The `b` router.
   EdgeApiB get b => EdgeApiB._(_client);
@@ -28,11 +34,40 @@ final class EdgeApi {
   /// The `c` router.
   EdgeApiC get c => EdgeApiC._(_client);
 
+  /// The `caf` router.
+  EdgeApiCaf get caf => EdgeApiCaf._(_client);
+
+  /// The `café` router.
+  EdgeApiCafU00e9 get cafU00e9 => EdgeApiCafU00e9._(_client);
+
   /// The `d` router.
   EdgeApiD get d => EdgeApiD._(_client);
 
   /// The `e` router.
   EdgeApiE get e => EdgeApiE._(_client);
+
+  /// The `u` router.
+  EdgeApiU get u => EdgeApiU._(_client);
+
+  /// The `x-y` router.
+  EdgeApiXY get xY => EdgeApiXY._(_client);
+}
+
+/// The `2fa` router.
+final class EdgeApi$2fa {
+  const EdgeApi$2fa._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `2fa.verify`.
+  Future<Object?> verify({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<Object?>(
+        _client,
+        const <String>['2fa', 'verify'],
+        input,
+        _$asAny,
+        options,
+      );
 }
 
 /// The `a` router.
@@ -42,13 +77,31 @@ final class EdgeApiA {
   final ORPCClient _client;
 
   /// Calls `a.circle`.
-  Future<Circle> circle({ClientOptions? options}) => callProcedure<Circle>(
-    _client,
-    const <String>['a', 'circle'],
-    _$undefined,
-    _$decodeCircle,
-    options,
-  );
+  Future<Circle> circle({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<Circle>(
+        _client,
+        const <String>['a', 'circle'],
+        input,
+        _$decodeCircle,
+        options,
+      );
+}
+
+/// The `a.b` router.
+final class EdgeApiAB {
+  const EdgeApiAB._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `a.b.c`.
+  Future<Object?> c({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<Object?>(
+        _client,
+        const <String>['a.b', 'c'],
+        input,
+        _$asAny,
+        options,
+      );
 }
 
 /// The `b` router.
@@ -68,14 +121,16 @@ final class EdgeApiB {
       );
 
   /// Calls `b.trickyUnion`.
-  Future<BTrickyUnionOutput> trickyUnion({ClientOptions? options}) =>
-      callProcedure<BTrickyUnionOutput>(
-        _client,
-        const <String>['b', 'trickyUnion'],
-        _$undefined,
-        _$decodeBTrickyUnionOutput,
-        options,
-      );
+  Future<BTrickyUnionOutput> trickyUnion({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<BTrickyUnionOutput>(
+    _client,
+    const <String>['b', 'trickyUnion'],
+    input,
+    _$decodeBTrickyUnionOutput,
+    options,
+  );
 }
 
 /// The `c` router.
@@ -85,31 +140,37 @@ final class EdgeApiC {
   final ORPCClient _client;
 
   /// Calls `c.alwaysThrows`.
-  Future<void> alwaysThrows({ClientOptions? options}) => callProcedure<void>(
+  Future<void> alwaysThrows({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<void>(
     _client,
     const <String>['c', 'alwaysThrows'],
-    _$undefined,
+    input,
     _$asVoid,
     options,
   );
 
   /// Calls `c.anonCircle`.
-  Future<CAnonCircleOutput> anonCircle({ClientOptions? options}) =>
-      callProcedure<CAnonCircleOutput>(
-        _client,
-        const <String>['c', 'anonCircle'],
-        _$undefined,
-        _$decodeCircle,
-        options,
-      );
+  Future<CAnonCircleOutput> anonCircle({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<CAnonCircleOutput>(
+    _client,
+    const <String>['c', 'anonCircle'],
+    input,
+    _$decodeCircle,
+    options,
+  );
 
   /// Calls `c.nullReturnStream`.
   ORPCStream<CNullReturnStreamEvent, void> nullReturnStream({
+    Object? input = undefined,
     ClientOptions? options,
   }) => streamProcedure<CNullReturnStreamEvent, void>(
     _client,
     const <String>['c', 'nullReturnStream'],
-    _$undefined,
+    input,
     _$decodeCNullReturnStreamEvent,
     _$asVoid,
     options,
@@ -145,6 +206,40 @@ final class EdgeApiC {
   );
 }
 
+/// The `caf` router.
+final class EdgeApiCaf {
+  const EdgeApiCaf._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `caf.get`.
+  Future<Object?> get({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<Object?>(
+        _client,
+        const <String>['caf', 'get'],
+        input,
+        _$asAny,
+        options,
+      );
+}
+
+/// The `café` router.
+final class EdgeApiCafU00e9 {
+  const EdgeApiCafU00e9._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `café.get`.
+  Future<Object?> get({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<Object?>(
+        _client,
+        const <String>['café', 'get'],
+        input,
+        _$asAny,
+        options,
+      );
+}
+
 /// The `d` router.
 final class EdgeApiD {
   const EdgeApiD._(this._client);
@@ -152,24 +247,28 @@ final class EdgeApiD {
   final ORPCClient _client;
 
   /// Calls `d.firstEnum`.
-  Future<DFirstEnumOutput> firstEnum({ClientOptions? options}) =>
-      callProcedure<DFirstEnumOutput>(
-        _client,
-        const <String>['d', 'firstEnum'],
-        _$undefined,
-        _$decodeDFirstEnumOutput,
-        options,
-      );
+  Future<DFirstEnumOutput> firstEnum({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<DFirstEnumOutput>(
+    _client,
+    const <String>['d', 'firstEnum'],
+    input,
+    _$decodeDFirstEnumOutput,
+    options,
+  );
 
   /// Calls `d.secondEnum`.
-  Future<DSecondEnumOutput> secondEnum({ClientOptions? options}) =>
-      callProcedure<DSecondEnumOutput>(
-        _client,
-        const <String>['d', 'secondEnum'],
-        _$undefined,
-        _$decodeDSecondEnumOutput,
-        options,
-      );
+  Future<DSecondEnumOutput> secondEnum({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<DSecondEnumOutput>(
+    _client,
+    const <String>['d', 'secondEnum'],
+    input,
+    _$decodeDSecondEnumOutput,
+    options,
+  );
 }
 
 /// The `e` router.
@@ -179,12 +278,62 @@ final class EdgeApiE {
   final ORPCClient _client;
 
   /// Calls `e.collections`.
-  Future<ECollectionsOutput> collections({ClientOptions? options}) =>
-      callProcedure<ECollectionsOutput>(
+  Future<ECollectionsOutput> collections({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<ECollectionsOutput>(
+    _client,
+    const <String>['e', 'collections'],
+    input,
+    _$decodeECollectionsOutput,
+    options,
+  );
+}
+
+/// The `u` router.
+final class EdgeApiU {
+  const EdgeApiU._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `u.ping`.
+  Future<Object?> ping({
+    Object? input = Undefined.instance,
+    ClientOptions? options,
+  }) => callProcedure<Object?>(
+    _client,
+    const <String>['u', 'ping'],
+    input,
+    _$asAny,
+    options,
+  );
+
+  /// Calls `u.undefined`.
+  Future<Object?> undefined({
+    Object? input = Undefined.instance,
+    ClientOptions? options,
+  }) => callProcedure<Object?>(
+    _client,
+    const <String>['u', 'undefined'],
+    input,
+    _$asAny,
+    options,
+  );
+}
+
+/// The `x-y` router.
+final class EdgeApiXY {
+  const EdgeApiXY._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `x-y.get`.
+  Future<Object?> get({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<Object?>(
         _client,
-        const <String>['e', 'collections'],
-        _$undefined,
-        _$decodeECollectionsOutput,
+        const <String>['x-y', 'get'],
+        input,
+        _$asAny,
         options,
       );
 }
@@ -656,6 +805,8 @@ BTrickyUnionOutputDefault _$decodeBTrickyUnionOutputDefault(Object? value) {
   _$asInt(map['y'], 'BTrickyUnionOutputDefault.y');
   return BTrickyUnionOutputDefault.fromValue(map);
 }
+
+Object? _$asAny(Object? value) => value;
 
 void _$asVoid(Object? _) {}
 

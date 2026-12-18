@@ -1,5 +1,5 @@
 /// The build_runner builder that generates a typed oRPC client from the
-/// OpenAPI JSON written by `re-orpc-spec`.
+/// OpenAPI document that oRPC writes for the router.
 library;
 
 import 'package:build/build.dart';
