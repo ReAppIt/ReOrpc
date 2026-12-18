@@ -1,0 +1,14 @@
+name: re_orpc_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.8.0
+
+workspace:
+  - packages/re_orpc
+  - packages/re_orpc/example
+  - packages/re_orpc_generator
+
+dev_dependencies:
+  # The build 4 that build_runner 2.16 and re_orpc_generator share.
+  build: ">=4.0.11 <4.1.0"

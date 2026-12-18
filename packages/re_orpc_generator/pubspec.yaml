@@ -1,0 +1,25 @@
+name: re_orpc_generator
+description: "Generates a typed oRPC client for re_orpc from the OpenAPI file that re-orpc-spec writes, as a build_runner part."
+version: 0.1.0
+repository: https://github.com/ReAppIt/ReOrpc/tree/main/packages/re_orpc_generator
+issue_tracker: https://github.com/ReAppIt/ReOrpc/issues
+topics:
+  - orpc
+  - codegen
+  - build-runner
+resolution: workspace
+
+environment:
+  sdk: ^3.8.0
+
+dependencies:
+  build: ^4.0.0
+  path: ^1.9.1
+  source_gen: ^4.2.4
+
+dev_dependencies:
+  build_test: ^3.5.21
+  dart_style: ^3.1.0
+  lints: ^6.1.0
+  re_orpc: ^0.1.0
+  test: ^1.32.0

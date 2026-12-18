@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: kuhnroyal/flutter-fvm-config-action/setup@v3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r run check-types
+      - run: pnpm -r test
+      # Committed specs must match conformance/router.ts.
+      - run: pnpm exec re-orpc-spec router.ts#router | diff -u spec.json -
+        working-directory: conformance
+      - run: diff -u conformance/spec.json packages/re_orpc/example/orpc/spec.json
+      - run: dart pub get
+      - run: git ls-files -z '*.dart' ':!:*.g.dart' | xargs -0 dart format --output=none --set-exit-if-changed
+      - run: dart analyze
+      - run: dart test
+        working-directory: packages/re_orpc
+      - run: dart test
+        working-directory: packages/re_orpc_generator
+      # The committed api.g.dart must match the generator.
+      - run: dart run build_runner build --only-check
+        working-directory: packages/re_orpc/example
+      - run: dart test
+        working-directory: packages/re_orpc/example
+      - run: dart pub publish --dry-run
+        working-directory: packages/re_orpc
+      - run: dart pub publish --dry-run
+        working-directory: packages/re_orpc_generator

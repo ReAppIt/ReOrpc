@@ -1,0 +1,40 @@
+/// A Dart port of the official oRPC 2 client.
+library;
+
+export 'package:dio/dio.dart' show CancelToken;
+export 'package:re_orpc/src/client/adapters/dio/rpc_link.dart';
+export 'package:re_orpc/src/client/adapters/dio/transport.dart';
+export 'package:re_orpc/src/client/adapters/standard/codec.dart';
+export 'package:re_orpc/src/client/adapters/standard/link.dart';
+export 'package:re_orpc/src/client/adapters/standard/plugin.dart';
+export 'package:re_orpc/src/client/adapters/standard/rpc_link_codec.dart';
+export 'package:re_orpc/src/client/adapters/standard/transport.dart';
+export 'package:re_orpc/src/client/async_iterator_object.dart';
+export 'package:re_orpc/src/client/client.dart';
+export 'package:re_orpc/src/client/dynamic_link.dart';
+export 'package:re_orpc/src/client/error.dart';
+export 'package:re_orpc/src/client/error_utils.dart';
+export 'package:re_orpc/src/client/orpc_stream.dart';
+export 'package:re_orpc/src/client/plugins/retry.dart';
+export 'package:re_orpc/src/client/plugins/retry_after.dart';
+export 'package:re_orpc/src/client/plugins/timeout.dart';
+export 'package:re_orpc/src/client/procedure.dart';
+export 'package:re_orpc/src/client/rpc_json_serializer.dart';
+export 'package:re_orpc/src/client/rpc_serializer.dart';
+export 'package:re_orpc/src/client/types.dart';
+export 'package:re_orpc/src/client/utils.dart';
+export 'package:re_orpc/src/live/live_queries.dart';
+export 'package:re_orpc/src/orpc_api.dart';
+export 'package:re_orpc/src/rpc_map.dart';
+export 'package:re_orpc/src/shared/http.dart';
+// Dio exports an `Interceptor` too; the typed aliases cover every use.
+export 'package:re_orpc/src/shared/interceptor.dart' hide Interceptor;
+export 'package:re_orpc/src/shared/iterator.dart';
+export 'package:re_orpc/src/shared/plugin.dart';
+export 'package:re_orpc/src/standard_server/event_stream/decoder.dart';
+export 'package:re_orpc/src/standard_server/event_stream/error.dart';
+export 'package:re_orpc/src/standard_server/event_stream/meta.dart';
+export 'package:re_orpc/src/standard_server/event_stream/types.dart';
+export 'package:re_orpc/src/standard_server/types.dart';
+export 'package:re_orpc/src/standard_server/utils.dart';
+export 'package:re_orpc/src/undefined.dart';

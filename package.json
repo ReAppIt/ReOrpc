@@ -1,0 +1,9 @@
+{
+  "name": "re-orpc-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.7.0",
+  "engines": {
+    "node": ">=24"
+  }
+}
