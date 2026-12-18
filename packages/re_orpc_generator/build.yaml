@@ -1,0 +1,8 @@
+builders:
+  re_orpc:
+    import: "package:re_orpc_generator/re_orpc_generator.dart"
+    builder_factories: ["orpcApiBuilder"]
+    build_extensions: { ".dart": [".re_orpc.g.part"] }
+    build_to: cache
+    auto_apply: dependents
+    applies_builders: ["source_gen|combining_builder"]

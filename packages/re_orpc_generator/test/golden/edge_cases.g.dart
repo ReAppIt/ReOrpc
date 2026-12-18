@@ -1,0 +1,695 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'edge_cases.dart';
+
+// coverage:ignore-file
+// ignore_for_file: type=lint
+// generated_from: edge_cases.json
+
+/// The typed oRPC client.
+final class EdgeApi {
+  /// Creates a client backed by [link].
+  EdgeApi(
+    ClientLink link, {
+    List<ORPCClientInterceptor> interceptors = const [],
+  }) : _client = ORPCClient(link, interceptors: interceptors);
+
+  /// Creates a client backed by an existing [ORPCClient].
+  const EdgeApi.client(this._client);
+
+  final ORPCClient _client;
+
+  /// The `a` router.
+  EdgeApiA get a => EdgeApiA._(_client);
+
+  /// The `b` router.
+  EdgeApiB get b => EdgeApiB._(_client);
+
+  /// The `c` router.
+  EdgeApiC get c => EdgeApiC._(_client);
+
+  /// The `d` router.
+  EdgeApiD get d => EdgeApiD._(_client);
+
+  /// The `e` router.
+  EdgeApiE get e => EdgeApiE._(_client);
+}
+
+/// The `a` router.
+final class EdgeApiA {
+  const EdgeApiA._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `a.circle`.
+  Future<Circle> circle({ClientOptions? options}) => callProcedure<Circle>(
+    _client,
+    const <String>['a', 'circle'],
+    _$undefined,
+    _$decodeCircle,
+    options,
+  );
+}
+
+/// The `b` router.
+final class EdgeApiB {
+  const EdgeApiB._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `b.shape`.
+  Future<Shape> shape(Shape input, {ClientOptions? options}) =>
+      callProcedure<Shape>(
+        _client,
+        const <String>['b', 'shape'],
+        input,
+        _$decodeShape,
+        options,
+      );
+
+  /// Calls `b.trickyUnion`.
+  Future<BTrickyUnionOutput> trickyUnion({ClientOptions? options}) =>
+      callProcedure<BTrickyUnionOutput>(
+        _client,
+        const <String>['b', 'trickyUnion'],
+        _$undefined,
+        _$decodeBTrickyUnionOutput,
+        options,
+      );
+}
+
+/// The `c` router.
+final class EdgeApiC {
+  const EdgeApiC._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `c.alwaysThrows`.
+  Future<void> alwaysThrows({ClientOptions? options}) => callProcedure<void>(
+    _client,
+    const <String>['c', 'alwaysThrows'],
+    _$undefined,
+    _$asVoid,
+    options,
+  );
+
+  /// Calls `c.anonCircle`.
+  Future<CAnonCircleOutput> anonCircle({ClientOptions? options}) =>
+      callProcedure<CAnonCircleOutput>(
+        _client,
+        const <String>['c', 'anonCircle'],
+        _$undefined,
+        _$decodeCircle,
+        options,
+      );
+
+  /// Calls `c.nullReturnStream`.
+  ORPCStream<CNullReturnStreamEvent, void> nullReturnStream({
+    ClientOptions? options,
+  }) => streamProcedure<CNullReturnStreamEvent, void>(
+    _client,
+    const <String>['c', 'nullReturnStream'],
+    _$undefined,
+    _$decodeCNullReturnStreamEvent,
+    _$asVoid,
+    options,
+  );
+
+  /// Calls `c.optNullableInput`.
+  Future<String> optNullableInput({
+    ({String? value})? input,
+    ClientOptions? options,
+  }) => callProcedure<String>(
+    _client,
+    const <String>['c', 'optNullableInput'],
+    input == null ? _$undefined : input.value,
+    _$decodeCOptNullableInputOutput,
+    options,
+  );
+
+  /// Calls `c.optNullableMapInput`.
+  Future<void> optNullableMapInput({
+    ({Map<String, DateTime>? value})? input,
+    ClientOptions? options,
+  }) => callProcedure<void>(
+    _client,
+    const <String>['c', 'optNullableMapInput'],
+    input == null
+        ? _$undefined
+        : switch (input.value) {
+            final v? => RPCMap(v),
+            null => null,
+          },
+    _$asVoid,
+    options,
+  );
+}
+
+/// The `d` router.
+final class EdgeApiD {
+  const EdgeApiD._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `d.firstEnum`.
+  Future<DFirstEnumOutput> firstEnum({ClientOptions? options}) =>
+      callProcedure<DFirstEnumOutput>(
+        _client,
+        const <String>['d', 'firstEnum'],
+        _$undefined,
+        _$decodeDFirstEnumOutput,
+        options,
+      );
+
+  /// Calls `d.secondEnum`.
+  Future<DSecondEnumOutput> secondEnum({ClientOptions? options}) =>
+      callProcedure<DSecondEnumOutput>(
+        _client,
+        const <String>['d', 'secondEnum'],
+        _$undefined,
+        _$decodeDSecondEnumOutput,
+        options,
+      );
+}
+
+/// The `e` router.
+final class EdgeApiE {
+  const EdgeApiE._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `e.collections`.
+  Future<ECollectionsOutput> collections({ClientOptions? options}) =>
+      callProcedure<ECollectionsOutput>(
+        _client,
+        const <String>['e', 'collections'],
+        _$undefined,
+        _$decodeECollectionsOutput,
+        options,
+      );
+}
+
+/// Typed errors for `e.collections`.
+extension type const ECollectionsError(ORPCError error) implements ORPCError {
+  /// Whether this error has code `BAD_STATE`.
+  bool get isBadState => error.defined && error.code == 'BAD_STATE';
+
+  /// The `BAD_STATE` error data, or `null` if this is another error.
+  ECollectionsBadStateErrorData? get badStateData =>
+      isBadState ? _$decodeCircle(error.data) : null;
+}
+
+/// `Circle` payload.
+extension type Circle.fromValue(Map<String, Object?> json) {
+  /// Creates a [Circle].
+  Circle({required double radius})
+    : json = <String, Object?>{'kind': 'circle', 'radius': radius};
+
+  /// The `kind` field.
+  String get kind => json['kind'] as String;
+
+  /// The `radius` field.
+  double get radius => (json['radius'] as num).toDouble();
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
+/// Discriminated union `Shape`, tagged by `kind`.
+extension type Shape.fromValue(Map<String, Object?> json) {
+  /// Creates a `circle` [Shape].
+  Shape.circle(Circle value) : json = value.json;
+
+  /// Creates a `square` [Shape].
+  Shape.square(Square value) : json = value.json;
+
+  /// The `kind` tag that tells the variants apart.
+  String get kind => json['kind'] as String;
+
+  /// This value as a `circle` variant, or `null`.
+  Circle? get asCircle =>
+      json['kind'] == 'circle' ? Circle.fromValue(json) : null;
+
+  /// This value as a `square` variant, or `null`.
+  Square? get asSquare =>
+      json['kind'] == 'square' ? Square.fromValue(json) : null;
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
+/// `Square` payload.
+extension type Square.fromValue(Map<String, Object?> json) implements Shape {
+  /// Creates a [Square].
+  Square({required double side})
+    : json = <String, Object?>{'kind': 'square', 'side': side};
+
+  /// The `kind` field.
+  String get kind => json['kind'] as String;
+
+  /// The `side` field.
+  double get side => (json['side'] as num).toDouble();
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
+/// Discriminated union `BTrickyUnionOutput`, tagged by `kind`.
+extension type BTrickyUnionOutput.fromValue(Map<String, Object?> json) {
+  /// Creates a `kind` [BTrickyUnionOutput].
+  BTrickyUnionOutput.$kind(BTrickyUnionOutputKind value) : json = value.json;
+
+  /// Creates a `default` [BTrickyUnionOutput].
+  BTrickyUnionOutput.default_(BTrickyUnionOutputDefault value)
+    : json = value.json;
+
+  /// The `kind` tag that tells the variants apart.
+  String get kind => json['kind'] as String;
+
+  /// This value as a `kind` variant, or `null`.
+  BTrickyUnionOutputKind? get asKind =>
+      json['kind'] == 'kind' ? BTrickyUnionOutputKind.fromValue(json) : null;
+
+  /// This value as a `default` variant, or `null`.
+  BTrickyUnionOutputDefault? get asDefault => json['kind'] == 'default'
+      ? BTrickyUnionOutputDefault.fromValue(json)
+      : null;
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
+/// `BTrickyUnionOutputKind` payload.
+extension type BTrickyUnionOutputKind.fromValue(Map<String, Object?> json)
+    implements BTrickyUnionOutput {
+  /// Creates a [BTrickyUnionOutputKind].
+  BTrickyUnionOutputKind({required String x})
+    : json = <String, Object?>{'kind': 'kind', 'x': x};
+
+  /// The `kind` field.
+  String get kind => json['kind'] as String;
+
+  /// The `x` field.
+  String get x => json['x'] as String;
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
+/// `BTrickyUnionOutputDefault` payload.
+extension type BTrickyUnionOutputDefault.fromValue(Map<String, Object?> json)
+    implements BTrickyUnionOutput {
+  /// Creates a [BTrickyUnionOutputDefault].
+  BTrickyUnionOutputDefault({required int y})
+    : json = <String, Object?>{'kind': 'default', 'y': y};
+
+  /// The `kind` field.
+  String get kind => json['kind'] as String;
+
+  /// The `y` field.
+  int get y => json['y'] as int;
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
+/// Alias for [Circle].
+typedef CAnonCircleOutput = Circle;
+
+/// `CNullReturnStreamEvent` payload.
+extension type CNullReturnStreamEvent.fromValue(Map<String, Object?> json) {
+  /// Creates a [CNullReturnStreamEvent].
+  CNullReturnStreamEvent({required String label})
+    : json = <String, Object?>{'label': label};
+
+  /// The `label` field.
+  String get label => json['label'] as String;
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
+/// Open string enum `DFirstEnumOutput`.
+extension type const DFirstEnumOutput._(String value) implements String {
+  /// The `open` value.
+  static const open = DFirstEnumOutput._('open');
+
+  /// The `closed` value.
+  static const closed = DFirstEnumOutput._('closed');
+
+  /// The values this version of the API knows.
+  static const values = <DFirstEnumOutput>[open, closed];
+}
+
+/// Alias for [DFirstEnumOutput].
+typedef DSecondEnumOutput = DFirstEnumOutput;
+
+/// Alias for [DFirstEnumOutput].
+typedef ECollectionsOutputStatusesItem = DFirstEnumOutput;
+
+/// `ECollectionsOutput` payload.
+extension type ECollectionsOutput.fromValue(Map<String, Object?> json) {
+  /// Creates a [ECollectionsOutput].
+  ECollectionsOutput({
+    required List<List<String>> nestedStrings,
+    required List<List<double>> nestedDoubles,
+    required List<String?> nullableStrings,
+    required List<double?> nullableDoubles,
+    required List<Circle?> nullableCircles,
+    required List<ECollectionsOutputStatusesItem> statuses,
+    required Set<double> doubleSet,
+    required Map<String, Circle> circleMap,
+    required Map<String, List<String>> listMap,
+    required Map<BigInt, double> doubleRpcMap,
+    required Map<Object?, Object?> anyRpcMap,
+    required List<String>? nullableList,
+    ({List<String>? value})? optNullableList,
+    ({Map<String, DateTime>? value})? optNullableMap,
+  }) : json = <String, Object?>{
+         'nestedStrings': nestedStrings,
+         'nestedDoubles': nestedDoubles,
+         'nullableStrings': nullableStrings,
+         'nullableDoubles': nullableDoubles,
+         'nullableCircles': nullableCircles,
+         'statuses': statuses,
+         'doubleSet': doubleSet,
+         'circleMap': circleMap,
+         'listMap': listMap,
+         'doubleRpcMap': RPCMap(doubleRpcMap),
+         'anyRpcMap': RPCMap(anyRpcMap),
+         'nullableList': nullableList,
+         if (optNullableList != null) 'optNullableList': optNullableList.value,
+         if (optNullableMap != null)
+           'optNullableMap': switch (optNullableMap.value) {
+             final v? => RPCMap(v),
+             null => null,
+           },
+       };
+
+  /// The `nestedStrings` field.
+  List<List<String>> get nestedStrings => <List<String>>[
+    for (final e0 in json['nestedStrings'] as List<Object?>)
+      (e0 as List<Object?>).cast<String>(),
+  ];
+
+  /// The `nestedDoubles` field.
+  List<List<double>> get nestedDoubles => <List<double>>[
+    for (final e0 in json['nestedDoubles'] as List<Object?>)
+      <double>[for (final e1 in e0 as List<Object?>) (e1 as num).toDouble()],
+  ];
+
+  /// The `nullableStrings` field.
+  List<String?> get nullableStrings =>
+      (json['nullableStrings'] as List<Object?>).cast<String?>();
+
+  /// The `nullableDoubles` field.
+  List<double?> get nullableDoubles => <double?>[
+    for (final e0 in json['nullableDoubles'] as List<Object?>)
+      (e0 as num?)?.toDouble(),
+  ];
+
+  /// The `nullableCircles` field.
+  List<Circle?> get nullableCircles =>
+      (json['nullableCircles'] as List<Object?>).cast<Circle?>();
+
+  /// The `statuses` field.
+  List<ECollectionsOutputStatusesItem> get statuses =>
+      (json['statuses'] as List<Object?>)
+          .cast<ECollectionsOutputStatusesItem>();
+
+  /// The `doubleSet` field.
+  Set<double> get doubleSet => <double>{
+    for (final e0 in json['doubleSet'] as Set<Object?>) (e0 as num).toDouble(),
+  };
+
+  /// The `circleMap` field.
+  Map<String, Circle> get circleMap =>
+      (json['circleMap'] as Map<String, Object?>).cast<String, Circle>();
+
+  /// The `listMap` field.
+  Map<String, List<String>> get listMap => <String, List<String>>{
+    for (final MapEntry(key: k0, value: v0)
+        in (json['listMap'] as Map<String, Object?>).entries)
+      k0: (v0 as List<Object?>).cast<String>(),
+  };
+
+  /// The `doubleRpcMap` field.
+  Map<BigInt, double> get doubleRpcMap => <BigInt, double>{
+    for (final MapEntry(key: k0, value: v0)
+        in (json['doubleRpcMap'] as RPCMap<Object?, Object?>).entries)
+      k0 as BigInt: (v0 as num).toDouble(),
+  };
+
+  /// The `anyRpcMap` field.
+  Map<Object?, Object?> get anyRpcMap =>
+      (json['anyRpcMap'] as RPCMap<Object?, Object?>).cast<Object?, Object?>();
+
+  /// The `nullableList` field.
+  List<String>? get nullableList => switch (json['nullableList']) {
+    final n0? => (n0 as List<Object?>).cast<String>(),
+    null => null,
+  };
+
+  /// The `optNullableList` field.
+  ({List<String>? value})? get optNullableList =>
+      json.containsKey('optNullableList')
+      ? (
+          value: switch (json['optNullableList']) {
+            final n0? => (n0 as List<Object?>).cast<String>(),
+            null => null,
+          },
+        )
+      : null;
+
+  /// The `optNullableMap` field.
+  ({Map<String, DateTime>? value})? get optNullableMap =>
+      json.containsKey('optNullableMap')
+      ? (
+          value: switch (json['optNullableMap']) {
+            final n0? =>
+              (n0 as RPCMap<Object?, Object?>).cast<String, DateTime>(),
+            null => null,
+          },
+        )
+      : null;
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
+/// Alias for [Circle].
+typedef ECollectionsBadStateErrorData = Circle;
+
+const Object _$undefined = undefined;
+
+String _$decodeCOptNullableInputOutput(Object? value) =>
+    _$asString(value, 'c.optNullableInput');
+
+DFirstEnumOutput _$decodeDFirstEnumOutput(Object? value) =>
+    DFirstEnumOutput._(_$asString(value, 'd.firstEnum'));
+
+DSecondEnumOutput _$decodeDSecondEnumOutput(Object? value) =>
+    DFirstEnumOutput._(_$asString(value, 'd.secondEnum'));
+
+Circle _$decodeCircle(Object? value) {
+  final map = _$asMap(value, 'Circle');
+  if (_$asString(map['kind'], 'Circle.kind') != 'circle') {
+    throw const FormatException('Expected \'circle\' at Circle.kind');
+  }
+  _$asDouble(map['radius'], 'Circle.radius');
+  return Circle.fromValue(map);
+}
+
+Shape _$decodeShape(Object? value) {
+  final map = _$asMap(value, 'Shape');
+  final tag = _$asString(map['kind'], 'Shape.kind');
+  switch (tag) {
+    case 'circle':
+      _$decodeCircle(map);
+    case 'square':
+      _$decodeSquare(map);
+    default:
+      throw FormatException('Unexpected Shape.kind: $tag');
+  }
+  return Shape.fromValue(map);
+}
+
+BTrickyUnionOutput _$decodeBTrickyUnionOutput(Object? value) {
+  final map = _$asMap(value, 'BTrickyUnionOutput');
+  final tag = _$asString(map['kind'], 'BTrickyUnionOutput.kind');
+  switch (tag) {
+    case 'kind':
+      _$decodeBTrickyUnionOutputKind(map);
+    case 'default':
+      _$decodeBTrickyUnionOutputDefault(map);
+    default:
+      throw FormatException('Unexpected BTrickyUnionOutput.kind: $tag');
+  }
+  return BTrickyUnionOutput.fromValue(map);
+}
+
+CNullReturnStreamEvent _$decodeCNullReturnStreamEvent(Object? value) {
+  final map = _$asMap(value, 'CNullReturnStreamEvent');
+  _$asString(map['label'], 'CNullReturnStreamEvent.label');
+  return CNullReturnStreamEvent.fromValue(map);
+}
+
+ECollectionsOutput _$decodeECollectionsOutput(Object? value) {
+  final map = _$asMap(value, 'ECollectionsOutput');
+  for (final e0 in _$asList(
+    map['nestedStrings'],
+    'ECollectionsOutput.nestedStrings',
+  )) {
+    for (final e1 in _$asList(e0, 'ECollectionsOutput.nestedStrings[]')) {
+      _$asString(e1, 'ECollectionsOutput.nestedStrings[][]');
+    }
+  }
+  for (final e0 in _$asList(
+    map['nestedDoubles'],
+    'ECollectionsOutput.nestedDoubles',
+  )) {
+    for (final e1 in _$asList(e0, 'ECollectionsOutput.nestedDoubles[]')) {
+      _$asDouble(e1, 'ECollectionsOutput.nestedDoubles[][]');
+    }
+  }
+  for (final e0 in _$asList(
+    map['nullableStrings'],
+    'ECollectionsOutput.nullableStrings',
+  )) {
+    if (e0 != null) {
+      _$asString(e0, 'ECollectionsOutput.nullableStrings[]');
+    }
+  }
+  for (final e0 in _$asList(
+    map['nullableDoubles'],
+    'ECollectionsOutput.nullableDoubles',
+  )) {
+    if (e0 != null) {
+      _$asDouble(e0, 'ECollectionsOutput.nullableDoubles[]');
+    }
+  }
+  for (final e0 in _$asList(
+    map['nullableCircles'],
+    'ECollectionsOutput.nullableCircles',
+  )) {
+    if (e0 != null) {
+      _$decodeCircle(e0);
+    }
+  }
+  for (final e0 in _$asList(map['statuses'], 'ECollectionsOutput.statuses')) {
+    _$asString(e0, 'ECollectionsOutput.statuses[]');
+  }
+  for (final e0 in _$asSet(map['doubleSet'], 'ECollectionsOutput.doubleSet')) {
+    _$asDouble(e0, 'ECollectionsOutput.doubleSet[]');
+  }
+  for (final MapEntry(value: v0) in _$asMap(
+    map['circleMap'],
+    'ECollectionsOutput.circleMap',
+  ).entries) {
+    _$decodeCircle(v0);
+  }
+  for (final MapEntry(value: v0) in _$asMap(
+    map['listMap'],
+    'ECollectionsOutput.listMap',
+  ).entries) {
+    for (final e1 in _$asList(v0, 'ECollectionsOutput.listMap.*')) {
+      _$asString(e1, 'ECollectionsOutput.listMap.*[]');
+    }
+  }
+  for (final MapEntry(key: k0, value: v0) in _$asRpcMap(
+    map['doubleRpcMap'],
+    'ECollectionsOutput.doubleRpcMap',
+  ).entries) {
+    _$asBigInt(k0, 'ECollectionsOutput.doubleRpcMap.key');
+    _$asDouble(v0, 'ECollectionsOutput.doubleRpcMap.value');
+  }
+  _$asRpcMap(map['anyRpcMap'], 'ECollectionsOutput.anyRpcMap');
+  if (map['nullableList'] case final n0?) {
+    for (final e1 in _$asList(n0, 'ECollectionsOutput.nullableList')) {
+      _$asString(e1, 'ECollectionsOutput.nullableList[]');
+    }
+  }
+  if (map['optNullableList'] case final n0?) {
+    for (final e1 in _$asList(n0, 'ECollectionsOutput.optNullableList')) {
+      _$asString(e1, 'ECollectionsOutput.optNullableList[]');
+    }
+  }
+  if (map['optNullableMap'] case final n0?) {
+    for (final MapEntry(key: k1, value: v1) in _$asRpcMap(
+      n0,
+      'ECollectionsOutput.optNullableMap',
+    ).entries) {
+      _$asString(k1, 'ECollectionsOutput.optNullableMap.key');
+      _$asDateTime(v1, 'ECollectionsOutput.optNullableMap.value');
+    }
+  }
+  return ECollectionsOutput.fromValue(map);
+}
+
+Square _$decodeSquare(Object? value) {
+  final map = _$asMap(value, 'Square');
+  if (_$asString(map['kind'], 'Square.kind') != 'square') {
+    throw const FormatException('Expected \'square\' at Square.kind');
+  }
+  _$asDouble(map['side'], 'Square.side');
+  return Square.fromValue(map);
+}
+
+BTrickyUnionOutputKind _$decodeBTrickyUnionOutputKind(Object? value) {
+  final map = _$asMap(value, 'BTrickyUnionOutputKind');
+  if (_$asString(map['kind'], 'BTrickyUnionOutputKind.kind') != 'kind') {
+    throw const FormatException(
+      'Expected \'kind\' at BTrickyUnionOutputKind.kind',
+    );
+  }
+  _$asString(map['x'], 'BTrickyUnionOutputKind.x');
+  return BTrickyUnionOutputKind.fromValue(map);
+}
+
+BTrickyUnionOutputDefault _$decodeBTrickyUnionOutputDefault(Object? value) {
+  final map = _$asMap(value, 'BTrickyUnionOutputDefault');
+  if (_$asString(map['kind'], 'BTrickyUnionOutputDefault.kind') != 'default') {
+    throw const FormatException(
+      'Expected \'default\' at BTrickyUnionOutputDefault.kind',
+    );
+  }
+  _$asInt(map['y'], 'BTrickyUnionOutputDefault.y');
+  return BTrickyUnionOutputDefault.fromValue(map);
+}
+
+void _$asVoid(Object? _) {}
+
+String _$asString(Object? value, String path) =>
+    value is String ? value : throw FormatException('Expected String at $path');
+
+int _$asInt(Object? value, String path) =>
+    value is int ? value : throw FormatException('Expected int at $path');
+
+double _$asDouble(Object? value, String path) => value is num
+    ? value.toDouble()
+    : throw FormatException('Expected double at $path');
+
+DateTime _$asDateTime(Object? value, String path) => value is DateTime
+    ? value
+    : throw FormatException('Expected DateTime at $path');
+
+BigInt _$asBigInt(Object? value, String path) =>
+    value is BigInt ? value : throw FormatException('Expected BigInt at $path');
+
+List<Object?> _$asList(Object? value, String path) => value is List<Object?>
+    ? value
+    : throw FormatException('Expected List at $path');
+
+Set<Object?> _$asSet(Object? value, String path) => value is Set<Object?>
+    ? value
+    : throw FormatException('Expected Set at $path');
+
+Map<String, Object?> _$asMap(Object? value, String path) =>
+    value is Map<String, Object?>
+    ? value
+    : throw FormatException('Expected Map at $path');
+
+RPCMap<Object?, Object?> _$asRpcMap(Object? value, String path) =>
+    value is RPCMap<Object?, Object?>
+    ? value
+    : throw FormatException('Expected RPCMap at $path');

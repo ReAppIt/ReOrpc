@@ -1,0 +1,36 @@
+name: re_orpc
+description: "Dart port of the official oRPC 2 client: typed calls and errors, server event streams, interceptors and retry plugins over Dio."
+version: 0.1.0
+repository: https://github.com/ReAppIt/ReOrpc/tree/main/packages/re_orpc
+issue_tracker: https://github.com/ReAppIt/ReOrpc/issues
+topics:
+  - orpc
+  - rpc
+  - api
+  - http
+  - sse
+resolution: workspace
+
+environment:
+  sdk: ^3.8.0
+
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  windows:
+
+dependencies:
+  clock: ^1.1.3
+  collection: ^1.19.1
+  dio: ^5.11.1
+  http_parser: ^4.1.2
+  meta: ^1.19.0
+
+dev_dependencies:
+  async: ^2.13.0
+  fake_async: ^1.3.3
+  lints: ^6.1.0
+  path: ^1.9.1
+  test: ^1.32.0

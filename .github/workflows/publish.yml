@@ -1,0 +1,41 @@
+name: Publish to pub.dev
+
+on:
+  push:
+    tags:
+      - 're_orpc-v[0-9]+.[0-9]+.[0-9]+*'
+      - 're_orpc_generator-v[0-9]+.[0-9]+.[0-9]+*'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      # Exchanges the GitHub OIDC token for a pub.dev token.
+      - uses: dart-lang/setup-dart@v1
+      - uses: kuhnroyal/flutter-fvm-config-action/setup@v3
+      # The tag names the package: re_orpc-v0.1.0 publishes re_orpc.
+      - id: package
+        run: echo "name=${GITHUB_REF_NAME%-v*}" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v6
+        if: steps.package.outputs.name == 're_orpc'
+      - uses: actions/setup-node@v7
+        if: steps.package.outputs.name == 're_orpc'
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.package.outputs.name == 're_orpc'
+      - run: dart pub get
+      - run: dart test
+        if: steps.package.outputs.name == 're_orpc'
+        working-directory: packages/re_orpc
+      - run: dart test
+        if: steps.package.outputs.name == 're_orpc_generator'
+        working-directory: packages/re_orpc_generator
+      - run: dart pub publish --force
+        working-directory: packages/${{ steps.package.outputs.name }}
