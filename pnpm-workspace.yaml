@@ -1,7 +1,2 @@
 packages:
-  - packages/re_orpc_spec
   - conformance
-
-# esbuild runs from its platform package without its install script.
-allowBuilds:
-  esbuild: false

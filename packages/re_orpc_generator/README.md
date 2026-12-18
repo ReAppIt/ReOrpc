@@ -5,8 +5,7 @@
 > and reviewed by a human. It is not affiliated with oRPC.
 
 Generates a typed Dart client for [`re_orpc`](https://pub.dev/packages/re_orpc)
-from the OpenAPI 3.2 JSON written by
-[`re-orpc-spec`](https://github.com/ReAppIt/ReOrpc/tree/main/packages/re_orpc_spec),
+from the OpenAPI 3.2 JSON that oRPC's `OpenAPIGenerator` writes for a router,
 using [`source_gen`](https://pub.dev/packages/source_gen) and `build_runner`.
 
 ## Setup
@@ -17,13 +16,11 @@ Add the packages to your Dart or Flutter project:
 dart pub add re_orpc dev:re_orpc_generator dev:build_runner
 ```
 
-In your backend, generate the spec file inside your Dart package (see the
-[`re-orpc-spec` README](https://github.com/ReAppIt/ReOrpc/tree/main/packages/re_orpc_spec)
-for backend installation):
-
-```bash
-pnpm exec re-orpc-spec src/router.ts#router --out ../app/orpc/spec.json
-```
+Generate the OpenAPI document from your backend router using oRPC's
+`OpenAPIGenerator` (`@orpc/experimental-openapi-inference` or `@orpc/openapi`)
+and commit it in your Dart package (for example at `orpc/spec.json`). See
+[Backend setup](https://pub.dev/packages/re_orpc#backend-setup) in the
+`re_orpc` README for the script and router rules.
 
 List the spec file under `sources` in `build.yaml` so `build_runner` tracks it
 and rebuilds when it changes:
@@ -69,13 +66,13 @@ dart run build_runner build
 
 ## What it reads
 
-- Operations under `paths`, keyed by their dotted `operationId` (the OpenAPI
-  URL path and HTTP method are ignored; `re_orpc` derives the RPC URL from the
-  path segments).
+- `POST` operations under `paths` on their default RPC route: a dotted
+  `operationId` matching the percent-decoded URL path segments (or the tail
+  after a router prefix, such as `/v1/users/get` with `users.get`), no path,
+  query, or header `parameters` on the operation or path item, `200` as the
+  only `2xx` response, and no response `headers`.
 - `components.schemas` referenced through `$ref`, including recursive types.
-- `x-native-type` markers (`date`, `bigint`, `url`, `set`, `map`).
-- `x-re-orpc` operation marks emitted by `re-orpc-spec` (`input`: `"any"`;
-  `output`: `"void"`, `"any"`, `"optional"`).
+- `x-native-type` annotations (`date`, `bigint`, `url`, `set`, `map`).
 - `text/event-stream` responses with `message` and `close` variants.
 - `4xx` and `5xx` defined error schemas (`defined: true`, `code`, `data`).
 
@@ -87,8 +84,8 @@ method per procedure calling `callProcedure` or `streamProcedure`.
 
 Procedure inputs take one of four forms:
 
-- No input: `({ClientOptions? options})`
-- Required input (or `x-re-orpc.input: "any"`): `(MyInput input, {ClientOptions? options})`
+- No `requestBody` (no input, or an input schema accepting any value): `({Object? input = undefined, ClientOptions? options})` — sends `undefined` when omitted, `null` when `null` is passed, or the value as given
+- Required input: `(MyInput input, {ClientOptions? options})`
 - Optional input: `({MyInput? input, ClientOptions? options})` — omitting or passing `null` sends `undefined`
 - Optional and nullable input: `({({MyInput? value})? input, ClientOptions? options})` — `null` omits the input, `(value: null)` sends `null`
 
@@ -110,9 +107,9 @@ Procedure inputs take one of four forms:
 | `prefixItems` tuple | `List<Object?>` |
 | other union | common type (`double` for `int \| double`, `String` for strings/enums), or `Object` |
 | empty schema `{}` | `Object?` |
-| output marked `void`, null-only, or never (`{"not": {}}` / `false`) | `Future<void>` (or `ORPCStream<E, void>` for stream return) |
-| output marked `any`, or empty `content` with no mark | `Future<Object?>` |
-| output marked `optional` | `Future<T?>` |
+| no `requestBody` (no input, or input accepting any value) | named `Object? input = undefined` |
+| output that is only `null`, or never (`{"not": {}}` / `false`) | `Future<void>` (or `ORPCStream<E, void>` for stream return) |
+| output with empty `content` (no output, `void`, `undefined`, `any`, `unknown`) | `Future<Object?>` |
 | `text/event-stream` | `ORPCStream<Event, Return>` |
 | procedure's `4xx`/`5xx` defined errors | `<Procedure>Error(ORPCError)` with `is<Code>` and `<codeCamel>Data` |
 
@@ -138,15 +135,22 @@ Procedure inputs take one of four forms:
 
 ## Skipped procedures and build errors
 
+- Operations off the default RPC route (missing `operationId`, URL path whose
+  tail does not match `operationId`, HTTP method other than `POST`,
+  path/query/header `parameters`, a `2xx` status other than `200`, or response
+  `headers`) are skipped with a build warning naming the operation and the rule
+  it broke; the rest of the client is still generated. See
+  [Backend setup](https://pub.dev/packages/re_orpc#backend-setup) for router
+  rules and edge cases.
 - Procedures with file or binary request/response bodies (non-`application/json`
   media types, `format: binary`, `contentEncoding: binary`, unencoded
   `contentMediaType`) or client-sent `text/event-stream` bodies are skipped
   with a build warning naming the procedure.
-- Unsupported JSON Schema keywords (`not` outside never outputs, `if`/`then`/`else`,
-  `$dynamicRef`, `patternProperties`, `dependentSchemas`,
-  `unevaluatedProperties`, `unevaluatedItems`), unknown `x-native-type` values,
-  unresolved `$ref`s, and colliding member names fail the build with the
-  procedure and schema path.
+- Duplicate `operationId`s, unsupported JSON Schema keywords (`not` outside
+  never outputs, `if`/`then`/`else`, `$dynamicRef`, `patternProperties`,
+  `dependentSchemas`, `unevaluatedProperties`, `unevaluatedItems`), unknown
+  `x-native-type` values, unresolved `$ref`s, and colliding member names fail
+  the build with the procedure and schema path.
 
 ## License
 

@@ -21,7 +21,7 @@ jobs:
       - run: pnpm -r run check-types
       - run: pnpm -r test
       # Committed specs must match conformance/router.ts.
-      - run: pnpm exec re-orpc-spec router.ts#router | diff -u spec.json -
+      - run: node spec.ts | diff -u spec.json -
         working-directory: conformance
       - run: diff -u conformance/spec.json packages/re_orpc/example/orpc/spec.json
       - run: dart pub get

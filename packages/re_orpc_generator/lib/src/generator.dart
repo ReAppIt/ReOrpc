@@ -57,8 +57,8 @@ final class ORPCApiGenerator extends Generator {
       return file.readAsString();
     }
     throw InvalidGenerationSourceError(
-      '$specPath is missing (run `re-orpc-spec ... --out $specPath` and list '
-      'it under `sources` in build.yaml)',
+      "$specPath is missing (write the router's OpenAPI document there with "
+      "oRPC's OpenAPIGenerator and list it under `sources` in build.yaml)",
       element: library.element,
     );
   }

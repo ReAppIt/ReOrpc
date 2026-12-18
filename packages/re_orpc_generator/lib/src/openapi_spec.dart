@@ -51,7 +51,7 @@ const Set<String> _annotationKeywords = {
   'xml',
 };
 
-/// Parsed OpenAPI specification emitted by `re-orpc-spec`.
+/// Parsed OpenAPI document that oRPC writes for the router.
 final class OpenApiSpec {
   /// Creates the parsed specification.
   const OpenApiSpec({required this.procedures, required this.components});
@@ -78,13 +78,13 @@ final class ProcedureSpec {
   /// The dotted `operationId`, such as `users.get`.
   final String operationId;
 
-  /// The RPC path segments, split from [operationId].
+  /// The RPC path segments matched from the URL path tail and [operationId].
   final List<String> path;
 
   /// Optional summary or description from the operation.
   final String? description;
 
-  /// The request input, or `null` when the procedure takes no input.
+  /// The request input, or `null` when the operation has no request body.
   final InputSpec? input;
 
   /// The success response or event-stream output.
@@ -111,28 +111,25 @@ sealed class OutputSpec {
   const OutputSpec();
 }
 
-/// Output mapped to Dart `void` (marked `"void"`, null-only, or never).
+/// Output mapped to Dart `void` (null-only or never).
 final class VoidOutputSpec extends OutputSpec {
   /// Creates the void output.
   const VoidOutputSpec();
 }
 
-/// Unconstrained output (empty `content` without a mark, or marked `"any"`).
+/// Unconstrained output (empty or schema-less `content`).
 final class AnyOutputSpec extends OutputSpec {
   /// Creates the unconstrained output.
   const AnyOutputSpec();
 }
 
-/// A JSON value output, optionally marked `x-re-orpc.output = "optional"`.
+/// A JSON value output.
 final class ValueOutputSpec extends OutputSpec {
   /// Creates the value output.
-  const ValueOutputSpec(this.schema, {this.optional = false});
+  const ValueOutputSpec(this.schema);
 
   /// The decoded output schema.
   final SchemaNode schema;
-
-  /// Whether the output may be omitted / `null`.
-  final bool optional;
 }
 
 /// A server-sent `text/event-stream` output.
@@ -431,11 +428,10 @@ final class RefSchema extends SchemaNode {
   String get key => 'ref($name)';
 }
 
-/// Parses the OpenAPI JSON produced by `re-orpc-spec`.
+/// Parses the OpenAPI document that oRPC writes for the router.
 ///
-/// Procedures with file or binary bodies are skipped via [onWarning]. Unknown
-/// or malformed schemas throw a [FormatException] naming the procedure and
-/// schema path.
+/// Non-RPC operations and file or binary bodies are skipped via [onWarning].
+/// Unknown or malformed schemas throw a [FormatException].
 OpenApiSpec parseOpenApiSpec(
   String source, {
   void Function(String message)? onWarning,
@@ -448,7 +444,7 @@ OpenApiSpec parseOpenApiSpec(
   }
   if (decoded is! Map<String, Object?> || decoded['openapi'] is! String) {
     throw const FormatException(
-      'Expected an OpenAPI JSON document written by `re-orpc-spec`.',
+      'Expected the OpenAPI document that oRPC writes for the router.',
     );
   }
 
@@ -466,7 +462,7 @@ OpenApiSpec parseOpenApiSpec(
     throw const FormatException('Expected `paths` to be a JSON object.');
   }
 
-  final parser = _SpecParser(rawComponents, onWarning: onWarning);
+  final parser = _SpecParser(rawComponents);
   final procedures = <ProcedureSpec>[];
   final seenOperationIds = <String>{};
 
@@ -474,32 +470,58 @@ OpenApiSpec parseOpenApiSpec(
     for (final MapEntry(key: routePath, value: pathItem)
         in pathsSection.entries) {
       if (pathItem is! Map<String, Object?>) continue;
+      final pathParams = pathItem['parameters'];
+      final pathHasParams =
+          pathParams is List<Object?> && pathParams.isNotEmpty;
       for (final MapEntry(key: method, value: operation) in pathItem.entries) {
         if (!_httpMethods.contains(method.toLowerCase())) continue;
         if (operation is! Map<String, Object?>) continue;
         final operationId = operation['operationId'];
         if (operationId is! String || operationId.isEmpty) {
-          throw FormatException(
-            'Missing `operationId` on `${method.toUpperCase()} $routePath`.',
+          onWarning?.call(
+            'Skipping `${method.toUpperCase()} $routePath`: '
+            'missing `operationId`.',
           );
+          continue;
         }
-        final segments = operationId.split('.');
-        if (segments.any((s) => s.isEmpty)) {
-          throw FormatException(
-            'Invalid `operationId` `$operationId`: empty path segment.',
+        if (method.toLowerCase() != 'post') {
+          onWarning?.call(
+            'Skipping `$operationId`: '
+            'HTTP method `${method.toUpperCase()}` is not `POST`.',
           );
+          continue;
+        }
+        final opParams = operation['parameters'];
+        if (pathHasParams ||
+            (opParams is List<Object?> && opParams.isNotEmpty)) {
+          onWarning?.call(
+            'Skipping `$operationId`: '
+            'operations with `parameters` are not supported.',
+          );
+          continue;
+        }
+        final segments = _matchRpcPath(routePath, operationId);
+        if (segments == null) {
+          onWarning?.call(
+            'Skipping `$operationId`: '
+            'path `$routePath` does not end with `$operationId`.',
+          );
+          continue;
+        }
+        final responseSkip = _checkSuccessResponses(operation);
+        if (responseSkip != null) {
+          onWarning?.call('Skipping `$operationId`: $responseSkip');
+          continue;
+        }
+        final bodySkip = parser.findUnsupportedBodyReason(operation);
+        if (bodySkip != null) {
+          onWarning?.call('Skipping `$operationId`: $bodySkip');
+          continue;
         }
         if (!seenOperationIds.add(operationId)) {
           throw FormatException('Duplicate `operationId` `$operationId`.');
         }
-        final procedure = parser.parseOperation(
-          operationId,
-          segments,
-          operation,
-        );
-        if (procedure != null) {
-          procedures.add(procedure);
-        }
+        procedures.add(parser.parseOperation(operationId, segments, operation));
       }
     }
   }
@@ -511,36 +533,66 @@ OpenApiSpec parseOpenApiSpec(
   );
 }
 
+// The tail of the URL path whose decoded segments, joined by dots, are the id.
+List<String>? _matchRpcPath(String routePath, String operationId) {
+  final List<String> segments;
+  try {
+    segments = routePath.split('/').map(Uri.decodeComponent).toList();
+  } on ArgumentError {
+    return null;
+  } on FormatException {
+    return null;
+  }
+  for (var i = 0; i < segments.length; i++) {
+    final tail = segments.sublist(i);
+    if (!tail.contains('') && tail.join('.') == operationId) return tail;
+  }
+  return null;
+}
+
+String? _checkSuccessResponses(Map<String, Object?> operation) {
+  final responses = operation['responses'];
+  if (responses is! Map<String, Object?>) {
+    return 'missing `200` response.';
+  }
+  final otherSuccess = <String>[];
+  for (final statusKey in responses.keys) {
+    if (statusKey == '200') continue;
+    final code = int.tryParse(statusKey);
+    if ((code != null && code >= 200 && code < 300) ||
+        statusKey.toUpperCase() == '2XX') {
+      otherSuccess.add(statusKey);
+    }
+  }
+  if (otherSuccess.isNotEmpty) {
+    otherSuccess.sort();
+    return 'success status `${otherSuccess.join('`, `')}` is not `200`.';
+  }
+  final ok = responses['200'];
+  if (ok is! Map<String, Object?>) {
+    return 'missing `200` response.';
+  }
+  final headers = ok['headers'];
+  if (headers is Map<String, Object?> && headers.isNotEmpty) {
+    return '`200` response `headers` are not supported.';
+  }
+  return null;
+}
+
 final class _SpecParser {
-  _SpecParser(this._rawComponents, {this.onWarning});
+  _SpecParser(this._rawComponents);
 
   final Map<String, Object?> _rawComponents;
-  final void Function(String message)? onWarning;
   final Map<String, SchemaNode> parsedComponents = {};
   final Set<String> _parsingComponents = {};
 
-  ProcedureSpec? parseOperation(
+  ProcedureSpec parseOperation(
     String operationId,
     List<String> path,
     Map<String, Object?> operation,
   ) {
-    final skipReason = _findUnsupportedBodyReason(operation);
-    if (skipReason != null) {
-      onWarning?.call('Skipping `$operationId`: $skipReason');
-      return null;
-    }
-
-    final marks = _parseMarks(operationId, operation['x-re-orpc']);
-    final input = _parseInput(
-      operationId,
-      operation['requestBody'],
-      inputMark: marks.input,
-    );
-    final output = _parseOutput(
-      operationId,
-      operation,
-      outputMark: marks.output,
-    );
+    final input = _parseInput(operationId, operation['requestBody']);
+    final output = _parseOutput(operationId, operation);
     final errors = _parseErrors(operationId, operation['responses']);
     final summary = operation['summary'];
     final description = operation['description'];
@@ -559,7 +611,7 @@ final class _SpecParser {
     );
   }
 
-  String? _findUnsupportedBodyReason(Map<String, Object?> operation) {
+  String? findUnsupportedBodyReason(Map<String, Object?> operation) {
     final requestBody = operation['requestBody'];
     if (requestBody is Map<String, Object?>) {
       final content = requestBody['content'];
@@ -693,49 +745,7 @@ final class _SpecParser {
         schema['contentEncoding'] == null;
   }
 
-  ({String? input, String? output}) _parseMarks(
-    String operationId,
-    Object? ext,
-  ) {
-    if (ext == null) return (input: null, output: null);
-    if (ext is! Map<String, Object?>) {
-      throw FormatException(
-        '$operationId at x-re-orpc: Expected a JSON object.',
-      );
-    }
-    String? inputMark;
-    final rawInput = ext['input'];
-    if (rawInput != null) {
-      if (rawInput != 'any') {
-        throw FormatException(
-          '$operationId at x-re-orpc.input: Unsupported mark `$rawInput`.',
-        );
-      }
-      inputMark = rawInput as String;
-    }
-    String? outputMark;
-    final rawOutput = ext['output'];
-    if (rawOutput != null) {
-      if (rawOutput != 'void' &&
-          rawOutput != 'any' &&
-          rawOutput != 'optional') {
-        throw FormatException(
-          '$operationId at x-re-orpc.output: Unsupported mark `$rawOutput`.',
-        );
-      }
-      outputMark = rawOutput as String;
-    }
-    return (input: inputMark, output: outputMark);
-  }
-
-  InputSpec? _parseInput(
-    String operationId,
-    Object? requestBody, {
-    String? inputMark,
-  }) {
-    if (inputMark == 'any') {
-      return const InputSpec(schema: AnySchema(), required: true);
-    }
+  InputSpec? _parseInput(String operationId, Object? requestBody) {
     if (requestBody == null) return null;
     if (requestBody is! Map<String, Object?>) {
       throw FormatException(
@@ -755,48 +765,25 @@ final class _SpecParser {
     return InputSpec(schema: schema, required: requestBody['required'] == true);
   }
 
-  OutputSpec _parseOutput(
-    String operationId,
-    Map<String, Object?> operation, {
-    String? outputMark,
-  }) {
-    final responses = operation['responses'];
-    Map<String, Object?>? successResponse;
-    String successStatus = '200';
-    if (responses is Map<String, Object?>) {
-      if (responses['200'] is Map<String, Object?>) {
-        successResponse = responses['200']! as Map<String, Object?>;
-      } else {
-        final keys = responses.keys.where((k) {
-          final code = int.tryParse(k);
-          return code != null && code >= 200 && code < 300;
-        }).toList()..sort();
-        if (keys.isNotEmpty && responses[keys.first] is Map<String, Object?>) {
-          successStatus = keys.first;
-          successResponse = responses[keys.first]! as Map<String, Object?>;
-        }
-      }
-    }
-
-    final content = successResponse?['content'];
+  OutputSpec _parseOutput(String operationId, Map<String, Object?> operation) {
+    final responses = operation['responses']! as Map<String, Object?>;
+    final okResponse = responses['200']! as Map<String, Object?>;
+    final content = okResponse['content'];
     if (content is Map<String, Object?> &&
         content.containsKey('text/event-stream')) {
       final streamMedia = content['text/event-stream'];
       if (streamMedia is! Map<String, Object?>) {
         throw FormatException(
-          '$operationId at responses.$successStatus.content.text/event-stream: '
+          '$operationId at responses.200.content.text/event-stream: '
           'Expected a media type object.',
         );
       }
       return _parseStreamOutput(
         operationId,
         streamMedia['schema'],
-        'responses.$successStatus.content.text/event-stream.schema',
+        'responses.200.content.text/event-stream.schema',
       );
     }
-
-    if (outputMark == 'void') return const VoidOutputSpec();
-    if (outputMark == 'any') return const AnyOutputSpec();
 
     if (content is! Map<String, Object?> || content.isEmpty) {
       return const AnyOutputSpec();
@@ -820,7 +807,7 @@ final class _SpecParser {
     if (_isNullOnlySchema(schema)) {
       return const VoidOutputSpec();
     }
-    return ValueOutputSpec(schema, optional: outputMark == 'optional');
+    return ValueOutputSpec(schema);
   }
 
   StreamOutputSpec _parseStreamOutput(

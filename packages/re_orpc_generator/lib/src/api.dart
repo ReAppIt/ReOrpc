@@ -201,6 +201,10 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
     }
 
     final childKeys = node.children.keys.toList()..sort();
+    final procKeys = node.procedures.keys.toList()..sort();
+    final shadowsUndefined =
+        childKeys.any((s) => memberName(s) == 'undefined') ||
+        procKeys.any((s) => memberName(s) == 'undefined');
     for (final segment in childKeys) {
       final child = node.children[segment]!;
       final childPath = [...path, segment];
@@ -215,7 +219,6 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
       );
     }
 
-    final procKeys = node.procedures.keys.toList()..sort();
     for (final key in procKeys) {
       final procedure = node.procedures[key]!;
       final prefix = procedure.path.map(pascal).join();
@@ -228,9 +231,11 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
       final String inputExpr;
       final input = procedure.input;
       if (input == null) {
-        usesUndefined = true;
-        params = '{ClientOptions? options}';
-        inputExpr = r'_$undefined';
+        final defaultInput = shadowsUndefined
+            ? 'Undefined.instance'
+            : 'undefined';
+        params = '{Object? input = $defaultInput, ClientOptions? options}';
+        inputExpr = 'input';
       } else {
         final inputType = types.map(input.schema, '${prefix}Input');
         if (input.required) {
@@ -291,9 +296,8 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
               '    $dec,\n'
               '    options,\n'
               '  );\n';
-        case ValueOutputSpec(:final schema, :final optional):
-          final mapped = types.map(schema, '${prefix}Output');
-          final outType = optional ? mapped.asNullable : mapped;
+        case ValueOutputSpec(:final schema):
+          final outType = types.map(schema, '${prefix}Output');
           final dec = decoderFor(
             outType,
             '${prefix}Output',

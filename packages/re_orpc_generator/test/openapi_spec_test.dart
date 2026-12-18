@@ -18,16 +18,16 @@ Map<String, Object?> _op(
   String operationId, {
   Map<String, Object?>? requestBody,
   Map<String, Object?>? responses,
-  Map<String, Object?>? xReOrpc,
+  List<Object?>? parameters,
 }) => {
   'operationId': operationId,
+  'parameters': ?parameters,
   'requestBody': ?requestBody,
   'responses':
       responses ??
       {
         '200': {'description': 'OK', 'content': <String, Object?>{}},
       },
-  'x-re-orpc': ?xReOrpc,
 };
 
 Map<String, Object?> _jsonResp(Object? schema) => {
@@ -67,78 +67,379 @@ void main() {
       );
     });
 
-    test('uses operationId and ignores OpenAPI URL path and HTTP method', () {
+    test('matches RPC path from whole URL path or prefixed tail', () {
+      final warnings = <String>[];
       final spec = parseOpenApiSpec(
         _doc({
-          '/completely/different/{id}': {
-            'get': _op(
+          '/users/get': {
+            'post': _op('users.get', responses: _jsonResp({'type': 'string'})),
+          },
+          '/v1/users/list': {
+            'post': _op('users.list', responses: _jsonResp({'type': 'string'})),
+          },
+          '/api/v2/orders/items/fetch': {
+            'post': _op(
               'orders.items.fetch',
               responses: _jsonResp({'type': 'string'}),
             ),
           },
         }),
+        onWarning: warnings.add,
       );
-      expect(spec.procedures, hasLength(1));
-      expect(spec.procedures.single.path, ['orders', 'items', 'fetch']);
+      expect(warnings, isEmpty);
+      final byId = {for (final p in spec.procedures) p.operationId: p};
+      expect(byId['users.get']!.path, ['users', 'get']);
+      expect(byId['users.list']!.path, ['users', 'list']);
+      expect(byId['orders.items.fetch']!.path, ['orders', 'items', 'fetch']);
     });
 
-    test('reads x-re-orpc input and output marks', () {
+    test('preserves dotted path segments from URL path', () {
+      final warnings = <String>[];
       final spec = parseOpenApiSpec(
         _doc({
-          '/a': {
-            'post': _op('ops.voidOp', xReOrpc: {'output': 'void'}),
+          '/a.b/c': {
+            'post': _op('a.b.c', responses: _jsonResp({'type': 'string'})),
           },
-          '/b': {
-            'post': _op('ops.anyOp', xReOrpc: {'output': 'any'}),
+          '/v1/x.y/z': {
+            'post': _op('x.y.z', responses: _jsonResp({'type': 'string'})),
           },
-          '/c': {
+        }),
+        onWarning: warnings.add,
+      );
+      expect(warnings, isEmpty);
+      final byId = {for (final p in spec.procedures) p.operationId: p};
+      expect(byId['a.b.c']!.path, ['a.b', 'c']);
+      expect(byId['x.y.z']!.path, ['x.y', 'z']);
+    });
+
+    test('percent-decodes URL path segments before matching operationId', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/caf%C3%A9/get': {
+            'post': _op('café.get', responses: _jsonResp({'type': 'string'})),
+          },
+          '/v1/a%2Fb/c': {
+            'post': _op('a/b.c', responses: _jsonResp({'type': 'string'})),
+          },
+        }),
+        onWarning: warnings.add,
+      );
+      expect(warnings, isEmpty);
+      final byId = {for (final p in spec.procedures) p.operationId: p};
+      expect(byId['café.get']!.path, ['café', 'get']);
+      expect(byId['a/b.c']!.path, ['a/b', 'c']);
+    });
+
+    test('skips operations missing or empty operationId with warning', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/no/id': {
+            'post': {
+              'responses': {
+                '200': {'description': 'OK', 'content': <String, Object?>{}},
+              },
+            },
+          },
+          '/empty/id': {
+            'post': {
+              'operationId': '',
+              'responses': {
+                '200': {'description': 'OK', 'content': <String, Object?>{}},
+              },
+            },
+          },
+          '/items/ok': {'post': _op('items.ok')},
+        }),
+        onWarning: warnings.add,
+      );
+      expect(spec.procedures.map((p) => p.operationId), ['items.ok']);
+      expect(warnings, hasLength(2));
+      expect(
+        warnings[0],
+        allOf(contains('POST /no/id'), contains('operationId')),
+      );
+      expect(
+        warnings[1],
+        allOf(contains('POST /empty/id'), contains('operationId')),
+      );
+    });
+
+    test('skips non-post methods while keeping post on the same path item', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/items/ok': {
+            'get': _op('items.ok'),
+            'post': _op('items.ok', responses: _jsonResp({'type': 'string'})),
+            'put': _op('items.putOk'),
+          },
+        }),
+        onWarning: warnings.add,
+      );
+      expect(spec.procedures.map((p) => p.operationId), ['items.ok']);
+      expect(warnings, hasLength(2));
+      expect(warnings[0], allOf(contains('items.ok'), contains('GET')));
+      expect(warnings[1], allOf(contains('items.putOk'), contains('PUT')));
+    });
+
+    test('skips operations with non-empty operation parameters', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/items/withQuery': {
             'post': _op(
-              'ops.optOp',
-              responses: _jsonResp({'type': 'string'}),
-              xReOrpc: {'output': 'optional'},
+              'items.withQuery',
+              parameters: [
+                {'name': 'q', 'in': 'query'},
+              ],
             ),
           },
-          '/d': {'post': _op('ops.unmarked')},
-          '/e': {
+          '/items/emptyParams': {
+            'post': _op('items.emptyParams', parameters: const []),
+          },
+        }),
+        onWarning: warnings.add,
+      );
+      expect(spec.procedures.map((p) => p.operationId), ['items.emptyParams']);
+      expect(warnings, hasLength(1));
+      expect(
+        warnings.single,
+        allOf(contains('items.withQuery'), contains('parameters')),
+      );
+    });
+
+    test('skips operations under a path item with non-empty parameters', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/items/withPathParam': {
+            'parameters': [
+              {'name': 'tenant', 'in': 'header'},
+            ],
+            'post': _op('items.withPathParam'),
+          },
+          '/items/ok': {
+            'parameters': const <Object?>[],
+            'post': _op('items.ok'),
+          },
+        }),
+        onWarning: warnings.add,
+      );
+      expect(spec.procedures.map((p) => p.operationId), ['items.ok']);
+      expect(warnings, hasLength(1));
+      expect(
+        warnings.single,
+        allOf(contains('items.withPathParam'), contains('parameters')),
+      );
+    });
+
+    test(
+      'skips operations whose URL path has no tail matching operationId',
+      () {
+        final warnings = <String>[];
+        final spec = parseOpenApiSpec(
+          _doc({
+            '/custom/route': {'post': _op('items.custom')},
+            '/items/trailing/': {'post': _op('items.trailing')},
+            '/%ZZ/badPct': {'post': _op('items.badPct')},
+            '/%FF/badUtf8': {'post': _op('items.badUtf8')},
+            '/items//empty': {'post': _op('items..empty')},
+            '/items/ok': {'post': _op('items.ok')},
+          }),
+          onWarning: warnings.add,
+        );
+        expect(spec.procedures.map((p) => p.operationId), ['items.ok']);
+        expect(warnings, hasLength(5));
+        expect(
+          warnings[0],
+          'Skipping `items.custom`: '
+          'path `/custom/route` does not end with `items.custom`.',
+        );
+        expect(
+          warnings[1],
+          allOf(contains('items.trailing'), contains('/items/trailing/')),
+        );
+        expect(
+          warnings[2],
+          allOf(contains('items.badPct'), contains('/%ZZ/badPct')),
+        );
+        expect(warnings[3], contains('items.badUtf8'));
+        expect(warnings[4], contains('items..empty'));
+      },
+    );
+
+    test('skips operations with any 2xx status other than 200', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/items/created': {
             'post': _op(
-              'ops.echoAny',
-              xReOrpc: {'input': 'any', 'output': 'any'},
+              'items.created',
+              responses: {
+                '201': {
+                  'description': 'Created',
+                  'content': <String, Object?>{},
+                },
+              },
             ),
           },
-          '/f': {
+          '/items/extra2xx': {
             'post': _op(
-              'ops.anyInVoidOut',
-              xReOrpc: {'input': 'any', 'output': 'void'},
+              'items.extra2xx',
+              responses: {
+                '200': {'description': 'OK', 'content': <String, Object?>{}},
+                '204': {'description': 'No Content'},
+              },
+            ),
+          },
+          '/items/wildcard2xx': {
+            'post': _op(
+              'items.wildcard2xx',
+              responses: {
+                '2XX': {'description': 'Success'},
+              },
+            ),
+          },
+          '/items/ok': {'post': _op('items.ok')},
+        }),
+        onWarning: warnings.add,
+      );
+      expect(spec.procedures.map((p) => p.operationId), ['items.ok']);
+      expect(warnings, hasLength(3));
+      expect(warnings[0], allOf(contains('items.created'), contains('201')));
+      expect(warnings[1], allOf(contains('items.extra2xx'), contains('204')));
+      expect(
+        warnings[2],
+        allOf(contains('items.wildcard2xx'), contains('2XX')),
+      );
+    });
+
+    test('skips operations missing a 200 response', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/items/errorOnly': {
+            'post': _op(
+              'items.errorOnly',
+              responses: {
+                '404': {'description': 'Not Found'},
+              },
+            ),
+          },
+          '/items/noResponses': {
+            'post': {'operationId': 'items.noResponses'},
+          },
+          '/items/ok': {'post': _op('items.ok')},
+        }),
+        onWarning: warnings.add,
+      );
+      expect(spec.procedures.map((p) => p.operationId), ['items.ok']);
+      expect(warnings, hasLength(2));
+      expect(warnings[0], allOf(contains('items.errorOnly'), contains('200')));
+      expect(
+        warnings[1],
+        allOf(contains('items.noResponses'), contains('200')),
+      );
+    });
+
+    test('skips operations whose 200 response has non-empty headers', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/items/withHeaders': {
+            'post': _op(
+              'items.withHeaders',
+              responses: {
+                '200': {
+                  'description': 'OK',
+                  'headers': {
+                    'x-rate-limit': {
+                      'schema': {'type': 'integer'},
+                    },
+                  },
+                  'content': <String, Object?>{},
+                },
+              },
+            ),
+          },
+          '/items/emptyHeaders': {
+            'post': _op(
+              'items.emptyHeaders',
+              responses: {
+                '200': {
+                  'description': 'OK',
+                  'headers': <String, Object?>{},
+                  'content': <String, Object?>{},
+                },
+              },
             ),
           },
         }),
+        onWarning: warnings.add,
       );
-      final byId = {for (final p in spec.procedures) p.operationId: p};
-      expect(byId['ops.voidOp']!.output, isA<VoidOutputSpec>());
-      expect(byId['ops.anyOp']!.output, isA<AnyOutputSpec>());
+      expect(spec.procedures.map((p) => p.operationId), ['items.emptyHeaders']);
+      expect(warnings, hasLength(1));
       expect(
-        byId['ops.optOp']!.output,
-        isA<ValueOutputSpec>().having((o) => o.optional, 'optional', true),
+        warnings.single,
+        allOf(contains('items.withHeaders'), contains('headers')),
       );
-      expect(byId['ops.unmarked']!.output, isA<AnyOutputSpec>());
-      expect(byId['ops.echoAny']!.input?.required, isTrue);
-      expect(byId['ops.echoAny']!.input?.schema, isA<AnySchema>());
-      expect(byId['ops.echoAny']!.output, isA<AnyOutputSpec>());
-      expect(byId['ops.anyInVoidOut']!.input?.required, isTrue);
-      expect(byId['ops.anyInVoidOut']!.input?.schema, isA<AnySchema>());
-      expect(byId['ops.anyInVoidOut']!.output, isA<VoidOutputSpec>());
     });
+
+    test(
+      'maps empty or missing 200 content to AnyOutputSpec and no body to null input',
+      () {
+        final spec = parseOpenApiSpec(
+          _doc({
+            '/ops/emptyContent': {'post': _op('ops.emptyContent')},
+            '/ops/missingContent': {
+              'post': _op(
+                'ops.missingContent',
+                responses: {
+                  '200': {'description': 'OK'},
+                },
+              ),
+            },
+            '/ops/nullableOut': {
+              'post': _op(
+                'ops.nullableOut',
+                responses: _jsonResp({
+                  'anyOf': [
+                    {'type': 'string'},
+                    {'type': 'null'},
+                  ],
+                }),
+              ),
+            },
+          }),
+        );
+        final byId = {for (final p in spec.procedures) p.operationId: p};
+        expect(byId['ops.emptyContent']!.input, isNull);
+        expect(byId['ops.emptyContent']!.output, isA<AnyOutputSpec>());
+        expect(byId['ops.missingContent']!.input, isNull);
+        expect(byId['ops.missingContent']!.output, isA<AnyOutputSpec>());
+        expect(
+          byId['ops.nullableOut']!.output,
+          isA<ValueOutputSpec>().having(
+            (o) => o.schema,
+            'schema',
+            isA<UnionSchema>(),
+          ),
+        );
+      },
+    );
 
     test('maps null-only and never outputs and stream returns to void', () {
       final spec = parseOpenApiSpec(
         _doc({
-          '/nullType': {
+          '/ops/nullType': {
             'post': _op('ops.nullType', responses: _jsonResp({'type': 'null'})),
           },
-          '/nullConst': {
+          '/ops/nullConst': {
             'post': _op('ops.nullConst', responses: _jsonResp({'const': null})),
           },
-          '/nullUnion': {
+          '/ops/nullUnion': {
             'post': _op(
               'ops.nullUnion',
               responses: _jsonResp({
@@ -148,16 +449,16 @@ void main() {
               }),
             ),
           },
-          '/neverNot': {
+          '/ops/neverNot': {
             'post': _op(
               'ops.neverNot',
               responses: _jsonResp({'not': <String, Object?>{}}),
             ),
           },
-          '/neverFalse': {
+          '/ops/neverFalse': {
             'post': _op('ops.neverFalse', responses: _jsonResp(false)),
           },
-          '/nullStream': {
+          '/ops/nullStream': {
             'post': _op(
               'ops.nullStream',
               responses: {
@@ -209,7 +510,7 @@ void main() {
       final spec = parseOpenApiSpec(
         _doc(
           {
-            '/merged': {
+            '/items/merged': {
               'post': _op(
                 'items.merged',
                 responses: _jsonResp({
@@ -248,7 +549,7 @@ void main() {
       final spec = parseOpenApiSpec(
         _doc(
           {
-            '/upload': {
+            '/files/upload': {
               'post': _op(
                 'files.upload',
                 requestBody: {
@@ -266,7 +567,7 @@ void main() {
                 },
               ),
             },
-            '/download': {
+            '/files/download': {
               'post': _op(
                 'files.download',
                 responses: {
@@ -281,7 +582,7 @@ void main() {
                 },
               ),
             },
-            '/nestedBinary': {
+            '/files/nestedBinary': {
               'post': _op(
                 'files.nestedBinary',
                 responses: _jsonResp({
@@ -292,7 +593,7 @@ void main() {
                 }),
               ),
             },
-            '/jsonFormatBinaryInput': {
+            '/files/jsonFormatBinaryInput': {
               'post': _op(
                 'files.jsonFormatBinaryInput',
                 requestBody: {
@@ -305,7 +606,7 @@ void main() {
                 },
               ),
             },
-            '/jsonFormatBinaryOutput': {
+            '/files/jsonFormatBinaryOutput': {
               'post': _op(
                 'files.jsonFormatBinaryOutput',
                 responses: _jsonResp({
@@ -319,7 +620,7 @@ void main() {
                 }),
               ),
             },
-            '/jsonEncodingBinary': {
+            '/files/jsonEncodingBinary': {
               'post': _op(
                 'files.jsonEncodingBinary',
                 responses: _jsonResp({
@@ -328,7 +629,7 @@ void main() {
                 }),
               ),
             },
-            '/base64Text': {
+            '/files/base64Text': {
               'post': _op(
                 'files.base64Text',
                 responses: _jsonResp({
@@ -338,7 +639,7 @@ void main() {
                 }),
               ),
             },
-            '/ok': {
+            '/files/ok': {
               'post': _op('files.ok', responses: _jsonResp({'type': 'string'})),
             },
           },
@@ -368,10 +669,11 @@ void main() {
         String procedure,
         String expectedPath,
       ) {
+        final routePath = '/${procedure.replaceAll('.', '/')}';
         expect(
           () => parseOpenApiSpec(
             _doc({
-              '/x': {'post': _op(procedure, responses: _jsonResp(schema))},
+              routePath: {'post': _op(procedure, responses: _jsonResp(schema))},
             }),
           ),
           throwsA(
@@ -430,52 +732,31 @@ void main() {
       );
     });
 
-    test('fails on invalid documents and operationIds', () {
+    test('fails on invalid documents and duplicate kept operationIds', () {
       expect(() => parseOpenApiSpec('{'), throwsFormatException);
-      expect(() => parseOpenApiSpec('{"nope": 1}'), throwsFormatException);
       expect(
-        () => parseOpenApiSpec(
-          _doc({
-            '/a': {'post': _op('dup.op')},
-            '/b': {'post': _op('dup.op')},
-          }),
+        () => parseOpenApiSpec('{"nope": 1}'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('OpenAPI document that oRPC writes for the router'),
+          ),
         ),
-        throwsFormatException,
       );
       expect(
         () => parseOpenApiSpec(
           _doc({
-            '/a': {'post': _op('bad..path')},
-          }),
-        ),
-        throwsFormatException,
-      );
-      expect(
-        () => parseOpenApiSpec(
-          _doc({
-            '/a': {
-              'post': _op('ops.badMark', xReOrpc: {'output': 'bogus'}),
-            },
-          }),
-        ),
-        throwsFormatException,
-      );
-      expect(
-        () => parseOpenApiSpec(
-          _doc({
-            '/a': {
-              'post': _op('ops.badInputMark', xReOrpc: {'input': 'bogus'}),
-            },
+            '/v1/dup/op': {'post': _op('dup.op')},
+            '/v2/dup/op': {'post': _op('dup.op')},
           }),
         ),
         throwsA(
-          isA<FormatException>()
-              .having(
-                (e) => e.message,
-                'procedure',
-                contains('ops.badInputMark'),
-              )
-              .having((e) => e.message, 'path', contains('x-re-orpc.input')),
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('dup.op'),
+          ),
         ),
       );
     });

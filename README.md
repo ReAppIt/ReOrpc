@@ -10,11 +10,11 @@
 
 [oRPC](https://orpc.dev) 2 for Dart and Flutter, in pure Dart over Dio.
 
-| Package | What it is |
+| Directory | What it is |
 |---|---|
-| [`re_orpc`](packages/re_orpc) | Pure-Dart port of the official oRPC 2 client over Dio 5: typed calls and errors, native types, server event streams, interceptors, retry and timeout plugins, and live queries. |
-| [`re_orpc_generator`](packages/re_orpc_generator) | A `build_runner` generator that turns the OpenAPI 3.2 JSON from `re-orpc-spec` into a typed Dart `Api`. |
-| [`re_orpc_spec`](packages/re_orpc_spec) | An npm command (`re-orpc-spec`) that reads an oRPC 2 TypeScript router or contract and writes the OpenAPI 3.2 JSON for `re_orpc_generator`. |
+| [`packages/re_orpc`](packages/re_orpc) | Pure-Dart port of the official oRPC 2 client over Dio 5: typed calls and errors, native types, server event streams, interceptors, retry and timeout plugins, and live queries. |
+| [`packages/re_orpc_generator`](packages/re_orpc_generator) | A `build_runner` generator that turns the OpenAPI 3.2 JSON written by oRPC's `OpenAPIGenerator` into a typed Dart `Api`. |
+| [`conformance`](conformance) | A real Node `@orpc/server` (`2.0.0-beta.55`) and its OpenAPI spec (`spec.ts` / `spec.json`) used by the Dart conformance tests and example. |
 
 Start with the [re_orpc README](packages/re_orpc/README.md).
 [`packages/re_orpc/PORTING.md`](packages/re_orpc/PORTING.md) maps every ported
@@ -23,10 +23,10 @@ file to its upstream source.
 ## Development
 
 This repository is a Dart pub workspace using the Dart SDK bundled with the
-Flutter version pinned in `.fvmrc`, and a pnpm workspace (`packages/re_orpc_spec`
-and `conformance`) requiring Node 24+ and pnpm 12.
+Flutter version pinned in `.fvmrc`, and a pnpm workspace (`conformance`)
+requiring Node 24+ and pnpm 12.
 
-Install dependencies and check the Node packages:
+Install dependencies and check `conformance`:
 
 ```bash
 pnpm install --frozen-lockfile
@@ -60,8 +60,15 @@ To verify that `conformance/spec.json` and the example copy match
 `conformance/router.ts`:
 
 ```bash
-(cd conformance && pnpm exec re-orpc-spec router.ts#router | diff -u spec.json -)
+(cd conformance && node spec.ts | diff -u spec.json -)
 cmp conformance/spec.json packages/re_orpc/example/orpc/spec.json
+```
+
+To refresh them after editing `conformance/router.ts`:
+
+```bash
+(cd conformance && node spec.ts > spec.json)
+cp conformance/spec.json packages/re_orpc/example/orpc/spec.json
 ```
 
 ## License

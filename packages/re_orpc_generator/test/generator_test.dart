@@ -78,7 +78,6 @@ Map<String, Object?> _op(
   String operationId, {
   Map<String, Object?>? requestBody,
   Map<String, Object?>? responses,
-  Map<String, Object?>? xReOrpc,
 }) => {
   'operationId': operationId,
   'requestBody': ?requestBody,
@@ -87,7 +86,6 @@ Map<String, Object?> _op(
       {
         '200': {'description': 'OK', 'content': <String, Object?>{}},
       },
-  'x-re-orpc': ?xReOrpc,
 };
 
 Map<String, Object?> _jsonResp(Object? schema) => {
@@ -127,7 +125,12 @@ void main() {
         ),
       );
       expect(out, contains("const <String>['users', 'get']"));
-      expect(out, contains('Future<Object?> ping({ClientOptions? options})'));
+      expect(
+        out,
+        contains(
+          'Future<Object?> ping({Object? input = undefined, ClientOptions? options})',
+        ),
+      );
       expect(
         out,
         contains(
@@ -137,13 +140,19 @@ void main() {
       expect(
         out,
         contains(
-          'Future<SchemaOptionalOutput?> optional({ClientOptions? options})',
+          'Future<SchemaOptionalOutput> optional({\n'
+          '    Object? input = Undefined.instance,\n'
+          '    ClientOptions? options,\n'
+          '  })',
         ),
       );
       expect(
         out,
         contains(
-          'Future<SchemaNullableOutput?> nullable({ClientOptions? options})',
+          'Future<SchemaNullableOutput?> nullable({\n'
+          '    Object? input = Undefined.instance,\n'
+          '    ClientOptions? options,\n'
+          '  })',
         ),
       );
       expect(
@@ -160,9 +169,33 @@ void main() {
       );
 
       // Reserved words and `undefined` shadowing protection.
-      expect(out, contains('Future<void> void_({ClientOptions? options})'));
-      expect(out, contains('Future<void> null_({ClientOptions? options})'));
-      expect(out, contains('Future<void> undefined({ClientOptions? options})'));
+      expect(
+        out,
+        contains(
+          'Future<Object?> void_({\n'
+          '    Object? input = Undefined.instance,\n'
+          '    ClientOptions? options,\n'
+          '  })',
+        ),
+      );
+      expect(
+        out,
+        contains(
+          'Future<void> null_({\n'
+          '    Object? input = Undefined.instance,\n'
+          '    ClientOptions? options,\n'
+          '  })',
+        ),
+      );
+      expect(
+        out,
+        contains(
+          'Future<Object?> undefined({\n'
+          '    Object? input = Undefined.instance,\n'
+          '    ClientOptions? options,\n'
+          '  })',
+        ),
+      );
       expect(out, contains(r'const Object _$undefined = undefined;'));
 
       // Component types, native types, and cast-view getters.
@@ -210,19 +243,28 @@ void main() {
       expect(
         out,
         contains(
-          'ORPCStream<LiveEndlessEvent, Object?> endless({ClientOptions? options})',
+          'ORPCStream<LiveEndlessEvent, Object?> endless({\n'
+          '    Object? input = undefined,\n'
+          '    ClientOptions? options,\n'
+          '  })',
         ),
       );
       expect(
         out,
         contains(
-          'ORPCStream<Task, LiveInferredReturn> inferred({ClientOptions? options})',
+          'ORPCStream<Task, LiveInferredReturn> inferred({\n'
+          '    Object? input = undefined,\n'
+          '    ClientOptions? options,\n'
+          '  })',
         ),
       );
       expect(
         out,
         contains(
-          'ORPCStream<LiveChangesEvent, void> changes({ClientOptions? options})',
+          'ORPCStream<LiveChangesEvent, void> changes({\n'
+          '    Object? input = undefined,\n'
+          '    ClientOptions? options,\n'
+          '  })',
         ),
       );
 
@@ -299,88 +341,153 @@ void main() {
     });
 
     test(
-      'emits positional Object? input and Future<void> for x-re-orpc, null, and never',
+      'emits named undefined-default input, Object? for empty content, and Future<void> for null and never',
       () async {
         final out = await _generate(
           _doc({
-            '/v': {
-              'post': _op('ops.doVoid', xReOrpc: {'output': 'void'}),
-            },
-            '/a': {
-              'post': _op('ops.doAny', xReOrpc: {'output': 'any'}),
-            },
-            '/e': {
+            '/ops/emptyContent': {'post': _op('ops.emptyContent')},
+            '/ops/missingContent': {
               'post': _op(
-                'ops.echo',
-                xReOrpc: {'input': 'any', 'output': 'any'},
+                'ops.missingContent',
+                responses: {
+                  '200': {'description': 'OK'},
+                },
               ),
             },
-            '/o': {
-              'post': _op(
-                'ops.doOpt',
-                responses: _jsonResp({
-                  'type': 'object',
-                  'properties': {
-                    'id': {'type': 'string'},
-                  },
-                  'required': ['id'],
-                }),
-                xReOrpc: {'output': 'optional'},
-              ),
-            },
-            '/u': {'post': _op('ops.unmarked')},
-            '/n': {
+            '/ops/nullOnly': {
               'post': _op(
                 'ops.nullOnly',
                 responses: _jsonResp({'type': 'null'}),
               ),
             },
-            '/t': {
+            '/ops/alwaysThrows': {
               'post': _op(
                 'ops.alwaysThrows',
                 responses: _jsonResp({'not': <String, Object?>{}}),
               ),
             },
+            '/ops/nullableOut': {
+              'post': _op(
+                'ops.nullableOut',
+                responses: _jsonResp({
+                  'anyOf': [
+                    {'type': 'string'},
+                    {'type': 'null'},
+                  ],
+                }),
+              ),
+            },
           }),
-        );
-        expect(out, contains('Future<void> doVoid({ClientOptions? options})'));
-        expect(out, contains(r'_$asVoid,'));
-        expect(
-          out,
-          contains('Future<Object?> doAny({ClientOptions? options})'),
         );
         expect(
           out,
           contains(
-            'Future<Object?> echo(Object? input, {ClientOptions? options})',
+            'Future<Object?> emptyContent({\n'
+            '    Object? input = undefined,\n'
+            '    ClientOptions? options,\n'
+            '  })',
           ),
         );
         expect(
           out,
-          contains('Future<OpsDoOptOutput?> doOpt({ClientOptions? options})'),
+          contains(
+            'Future<Object?> missingContent({\n'
+            '    Object? input = undefined,\n'
+            '    ClientOptions? options,\n'
+            '  })',
+          ),
+        );
+        expect(out, contains(r'_$asAny,'));
+        expect(
+          out,
+          contains(
+            'Future<void> nullOnly({Object? input = undefined, ClientOptions? options})',
+          ),
         );
         expect(
           out,
-          contains('Future<Object?> unmarked({ClientOptions? options})'),
+          contains(
+            'Future<void> alwaysThrows({\n'
+            '    Object? input = undefined,\n'
+            '    ClientOptions? options,\n'
+            '  })',
+          ),
         );
+        expect(out, contains(r'_$asVoid,'));
         expect(
           out,
-          contains('Future<void> nullOnly({ClientOptions? options})'),
+          contains(
+            'Future<String?> nullableOut({\n'
+            '    Object? input = undefined,\n'
+            '    ClientOptions? options,\n'
+            '  })',
+          ),
         );
-        expect(
-          out,
-          contains('Future<void> alwaysThrows({ClientOptions? options})'),
-        );
+      },
+    );
 
-        final badInput = await _failure(
-          _doc({
-            '/bad': {
-              'post': _op('ops.badInput', xReOrpc: {'input': 'unknown'}),
+    test('ignores unknown x- keys on an operation', () async {
+      final plainWarnings = <String>[];
+      final extWarnings = <String>[];
+      final plain = await _generate(
+        _doc({
+          '/ops/ping': {'post': _op('ops.ping')},
+          '/ops/item': {
+            'post': _op('ops.item', responses: _jsonResp({'type': 'string'})),
+          },
+        }),
+        warnings: plainWarnings,
+      );
+      final withExt = await _generate(
+        _doc({
+          '/ops/ping': {
+            'post': {
+              ..._op('ops.ping'),
+              'x-internal': {'input': 'any', 'output': 'void'},
             },
+          },
+          '/ops/item': {
+            'post': {
+              ..._op('ops.item', responses: _jsonResp({'type': 'string'})),
+              'x-owner': 'billing',
+            },
+          },
+        }),
+        warnings: extWarnings,
+      );
+      expect(plainWarnings, isEmpty);
+      expect(extWarnings, isEmpty);
+      expect(withExt, plain);
+    });
+
+    test(
+      'handles non-identifier path segments with valid distinct names',
+      () async {
+        final warnings = <String>[];
+        final out = await _generate(
+          _doc({
+            '/a.b/c': {'post': _op('a.b.c')},
+            '/x-y/get': {'post': _op('x-y.get')},
+            '/caf%C3%A9/get': {'post': _op('café.get')},
+            '/caf/get': {'post': _op('caf.get')},
+            '/2fa/verify': {'post': _op('2fa.verify')},
           }),
+          warnings: warnings,
         );
-        expect(badInput, contains('ops.badInput'));
-        expect(badInput, contains('x-re-orpc.input'));
+        expect(warnings, isEmpty);
+        expect(out, contains('ApiAB get aB => ApiAB._(_client);'));
+        expect(out, contains("const <String>['a.b', 'c']"));
+        expect(out, contains('ApiXY get xY => ApiXY._(_client);'));
+        expect(out, contains("const <String>['x-y', 'get']"));
+        expect(
+          out,
+          contains('ApiCafU00e9 get cafU00e9 => ApiCafU00e9._(_client);'),
+        );
+        expect(out, contains("const <String>['café', 'get']"));
+        expect(out, contains('ApiCaf get caf => ApiCaf._(_client);'));
+        expect(out, contains("const <String>['caf', 'get']"));
+        expect(out, contains(r'Api$2fa get $2fa => Api$2fa._(_client);'));
+        expect(out, contains("const <String>['2fa', 'verify']"));
       },
     );
 
@@ -388,13 +495,13 @@ void main() {
       final out = await _generate(
         _doc(
           {
-            '/tree': {
+            '/a-b/void': {
               'post': _op(
                 'a-b.void',
                 responses: _jsonResp({r'$ref': '#/components/schemas/Tree'}),
               ),
             },
-            '/null': {
+            '/a-b/null': {
               'post': _op(
                 'a-b.null',
                 requestBody: {
@@ -435,7 +542,12 @@ void main() {
         ),
       );
       expect(out, contains('ApiAB get aB => ApiAB._(_client);'));
-      expect(out, contains('Future<Tree> void_({ClientOptions? options})'));
+      expect(
+        out,
+        contains(
+          'Future<Tree> void_({Object? input = undefined, ClientOptions? options})',
+        ),
+      );
       expect(out, contains('Future<String> null_(ABNullInput input,'));
       expect(out, contains('required String void_'));
       expect(out, contains('required int null_'));
@@ -452,7 +564,7 @@ void main() {
         final warnings = <String>[];
         final out = await _generate(
           _doc({
-            '/upload': {
+            '/media/upload': {
               'post': _op(
                 'media.upload',
                 requestBody: {
@@ -465,7 +577,7 @@ void main() {
                 },
               ),
             },
-            '/rawBinary': {
+            '/media/rawBinary': {
               'post': _op(
                 'media.rawBinary',
                 requestBody: {
@@ -478,7 +590,7 @@ void main() {
                 },
               ),
             },
-            '/list': {
+            '/media/list': {
               'post': _op(
                 'media.list',
                 responses: _jsonResp({
@@ -511,7 +623,7 @@ void main() {
         final out = await _generate(
           _doc(
             {
-              '/a': {
+              '/items/get': {
                 'post': _op(
                   'items.get',
                   responses: {
@@ -530,7 +642,7 @@ void main() {
                   },
                 ),
               },
-              '/b': {
+              '/items/delete': {
                 'post': _op(
                   'items.delete',
                   responses: {
@@ -578,7 +690,7 @@ void main() {
     test('fails on unknown schema with procedure and path in error', () async {
       final error = await _failure(
         _doc({
-          '/bad': {
+          '/reports/run': {
             'post': _op(
               'reports.run',
               responses: _jsonResp({
@@ -597,12 +709,13 @@ void main() {
 
     test('fails on missing spec and colliding router members', () async {
       final missing = await _failure('', withSpec: false);
-      expect(missing, contains('re-orpc-spec'));
+      expect(missing, contains('orpc/spec.json'));
+      expect(missing, contains('OpenAPIGenerator'));
 
       final collision = await _failure(
         _doc({
-          '/a': {'post': _op('users.get_one')},
-          '/b': {'post': _op('users.getOne')},
+          '/users/get_one': {'post': _op('users.get_one')},
+          '/users/getOne': {'post': _op('users.getOne')},
         }),
       );
       expect(collision, contains('`users.getOne`'));

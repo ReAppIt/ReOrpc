@@ -180,16 +180,59 @@ void main() {
   });
 
   group('inputs', () {
-    test('no-input procedures send undefined, not null', () async {
-      await api.values.ping();
-      expect(link.lastCall.input, same(undefined));
+    test(
+      'no-request-body procedures send undefined by default, null as null, and values as given',
+      () async {
+        await api.values.ping();
+        expect(link.lastCall.input, same(undefined));
 
-      await api.schemas.voidOut();
-      expect(link.lastCall.input, same(undefined));
+        await api.values.ping(input: null);
+        expect(link.lastCall.input, isNull);
 
-      await api.schemas.nullOut();
-      expect(link.lastCall.input, same(undefined));
-    });
+        await api.values.ping(input: 'payload');
+        expect(link.lastCall.input, 'payload');
+
+        await api.schemas.voidOut();
+        expect(link.lastCall.input, same(undefined));
+
+        await api.schemas.nullOut();
+        expect(link.lastCall.input, same(undefined));
+
+        await edgeApi.u.ping();
+        expect(link.lastCall.input, same(undefined));
+
+        await edgeApi.u.undefined();
+        expect(link.lastCall.input, same(undefined));
+
+        await edgeApi.u.undefined(input: null);
+        expect(link.lastCall.input, isNull);
+
+        await edgeApi.u.undefined(input: 42);
+        expect(link.lastCall.input, 42);
+      },
+    );
+
+    test(
+      'non-identifier path segments send exact decoded wire segments',
+      () async {
+        await edgeApi.aB.c();
+        expect(link.lastCall.path, ['a.b', 'c']);
+        expect(link.lastCall.input, same(undefined));
+
+        await edgeApi.xY.get();
+        expect(link.lastCall.path, ['x-y', 'get']);
+
+        await edgeApi.cafU00e9.get();
+        expect(link.lastCall.path, ['café', 'get']);
+
+        await edgeApi.caf.get();
+        expect(link.lastCall.path, ['caf', 'get']);
+
+        await edgeApi.$2fa.verify(input: '123456');
+        expect(link.lastCall.path, ['2fa', 'verify']);
+        expect(link.lastCall.input, '123456');
+      },
+    );
 
     test(
       'omitted optional inputs send undefined, provided send payload',
@@ -209,22 +252,36 @@ void main() {
       },
     );
 
-    test('any input sends exact value including null and undefined', () async {
-      link.nextResponse = null;
-      await api.values.echo(null);
-      expect(link.lastCall.input, isNull);
+    test(
+      'untyped named input sends undefined when omitted and exact value when given',
+      () async {
+        link.nextResponse = null;
+        await api.values.echo();
+        expect(link.lastCall.input, same(undefined));
 
-      await api.values.echo(undefined);
-      expect(link.lastCall.input, same(undefined));
+        await api.values.echo(input: null);
+        expect(link.lastCall.input, isNull);
 
-      final payload = {'a': 1, 'b': BigInt.two};
-      link.nextResponse = payload;
-      expect(await api.values.echo(payload), same(payload));
+        await api.values.echo(input: undefined);
+        expect(link.lastCall.input, same(undefined));
 
-      link.nextResponse = 'ok';
-      expect(await api.schemas.anyOut('ok'), 'ok');
-      expect(link.lastCall.input, 'ok');
-    });
+        final payload = {'a': 1, 'b': BigInt.two};
+        link.nextResponse = payload;
+        expect(await api.values.echo(input: payload), same(payload));
+        expect(link.lastCall.input, same(payload));
+
+        link.nextResponse = null;
+        await api.schemas.anyOut();
+        expect(link.lastCall.input, same(undefined));
+
+        await api.schemas.anyOut(input: null);
+        expect(link.lastCall.input, isNull);
+
+        link.nextResponse = 'ok';
+        expect(await api.schemas.anyOut(input: 'ok'), 'ok');
+        expect(link.lastCall.input, 'ok');
+      },
+    );
 
     test(
       'optional-nullable inputs distinguish omitted, null, and value',
@@ -324,40 +381,41 @@ void main() {
   });
 
   group('outputs', () {
-    test('void, null-only, and never outputs return Future<void>', () async {
+    test('null-only and never outputs return Future<void>', () async {
       link.nextResponse = null;
-      final Future<void> f1 = api.values.ping();
-      final Future<void> f2 = api.schemas.voidOut();
-      final Future<void> f3 = api.schemas.undefinedOut();
-      final Future<void> f4 = api.schemas.nullOut();
-      final Future<void> f5 = edgeApi.c.alwaysThrows();
-      await Future.wait([f1, f2, f3, f4, f5]);
-    });
-
-    test('any and unmarked outputs pass values through verbatim', () async {
-      for (final value in [
-        null,
-        42,
-        'hi',
-        {'opaque': true},
-      ]) {
-        link.nextResponse = value;
-        expect(await api.values.echo(value), value);
-        expect(await api.values.nothing(), value);
-        expect(await api.inferred.unknownOut(), value);
-        expect(await api.inferred.asyncNothing(), value);
-      }
+      final Future<void> f1 = api.schemas.nullOut();
+      final Future<void> f2 = edgeApi.c.alwaysThrows();
+      await Future.wait([f1, f2]);
     });
 
     test(
-      'optional and nullable outputs accept null or decoded value',
+      'empty-content outputs pass values through verbatim as Object?',
+      () async {
+        for (final value in [
+          null,
+          42,
+          'hi',
+          {'opaque': true},
+        ]) {
+          link.nextResponse = value;
+          expect(await api.values.echo(input: value), value);
+          expect(await api.values.nothing(), value);
+          expect(await api.values.ping(), value);
+          expect(await api.schemas.voidOut(), value);
+          expect(await api.schemas.undefinedOut(), value);
+          expect(await api.inferred.unknownOut(), value);
+          expect(await api.inferred.asyncNothing(), value);
+        }
+      },
+    );
+
+    test(
+      'nullable outputs accept null while plain Profile output rejects null',
       () async {
         link.nextResponse = null;
-        expect(
-          await api.schemas.optionalOut(
-            SchemasOptionalOutInput(present: false),
-          ),
-          isNull,
+        await expectLater(
+          api.schemas.optionalOut(SchemasOptionalOutInput(present: false)),
+          _throwsDecodeError('schemas.optionalOut'),
         );
         expect(
           await api.schemas.nullableOut(
@@ -373,10 +431,10 @@ void main() {
         );
 
         link.nextResponse = _validProfileMap();
-        final optProfile = await api.schemas.optionalOut(
+        final Profile optProfile = await api.schemas.optionalOut(
           SchemasOptionalOutInput(present: true),
         );
-        expect(optProfile?.name, 'Ada');
+        expect(optProfile.name, 'Ada');
 
         final nullableProfile = await api.schemas.nullableOut(
           SchemasNullableOutInput(present: true),
