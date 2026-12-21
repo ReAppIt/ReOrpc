@@ -30,7 +30,7 @@ ORPCStream<Y, R> streamProcedure<Y, R>(
   final target = _resolveClient(client, path);
   final procedurePath = target.path.join('.');
 
-  return ORPCStream<Y, R>.internal(
+  return ORPCStream<Y, R>(
     open: (callOptions) async {
       final raw = await target.call(input, callOptions);
       if (raw is! AsyncIteratorObject<Object?, Object?>) {

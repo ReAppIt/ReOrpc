@@ -125,8 +125,9 @@ All `/plain/*` routes accept any HTTP method so they can be called directly or t
 | Route | Status | Content-Type | Behavior |
 | --- | --- | --- | --- |
 | `/plain/html` | `200` | `text/html; charset=utf-8` | Captive-portal HTML page. Triggers `MalformedResponseError`. |
+| `/plain/untyped` | `200` | none | The same kind of page, chunked and without `content-type` or `content-length`. Triggers `MalformedResponseError`. |
 | `/plain/redirect` | `302` | `text/plain; charset=utf-8` | Redirect with `location: /plain/html`. Tests unfollowed 3xx handling. |
 | `/plain/bad-gateway` | `502` | `text/html; charset=utf-8` | HTML 502 error page. Triggers `MalformedResponseError`. |
-| `/plain/cut-stream` | `200` | `text/event-stream; charset=utf-8` | Sends one valid event (`id: 1`, `{"json":{"n":1}}`), then writes an incomplete event (`data: {"json":{"n":2}`) and closes. Pass `?mode=eof` for a clean EOF after event 1 without `event: close`. |
+| `/plain/cut-stream` | `200` | `text/event-stream; charset=utf-8` | Sends one valid event (`id: 1`, `{"json":{"n":1}}`), then writes an incomplete event (`data: {"json":{"n":2}`) and closes. Pass `?mode=eof` for a clean EOF after event 1 without `event: close`, or `?mode=drop` to drop the connection mid-event. |
 | `/plain/silent-stream` | `200` | `text/event-stream; charset=utf-8` | Flushes SSE headers and sends zero bytes until the client disconnects. Counted in `/plain/open-streams`. Tests `eventStreamIdleTimeout` and cancel cleanup. |
 | `/plain/open-streams` | `200` | `application/json; charset=utf-8` | Returns `{"count": N}`, the number of currently open oRPC and plain event streams. |

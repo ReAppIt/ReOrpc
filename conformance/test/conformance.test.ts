@@ -436,6 +436,15 @@ describe('conformance server with @orpc/client', () => {
     const eofText = await (await fetch(`${srv.origin}/plain/cut-stream?mode=eof`)).text()
     assert.equal(eofText, 'id: 1\ndata: {"json":{"n":1}}\n\n')
 
+    await assert.rejects(async () =>
+      (await fetch(`${srv.origin}/plain/cut-stream?mode=drop`)).text(),
+    )
+
+    const untypedRes = await fetch(`${srv.origin}/plain/untyped`)
+    assert.equal(untypedRes.headers.get('content-type'), null)
+    assert.equal(untypedRes.headers.get('content-length'), null)
+    assert.match(await untypedRes.text(), /Captive Portal/)
+
     // Silent stream sends headers and zero bytes, and releases when aborted.
     const ac = new AbortController()
     const silentRes = await fetch(`${srv.origin}/plain/silent-stream`, { signal: ac.signal })

@@ -1,5 +1,6 @@
-/// Names a generated member can't take: Dart's reserved words, the members
-/// every object has, and the extension types' own members.
+/// Names a generated member can't take: Dart's reserved words, the lowercase
+/// type names a getter would shadow, the members every object has, and the
+/// extension types' own members.
 const Set<String> _reserved = {
   'assert',
   'break',
@@ -34,6 +35,10 @@ const Set<String> _reserved = {
   'void',
   'while',
   'with',
+  'bool',
+  'double',
+  'int',
+  'num',
   'fromValue',
   'hashCode',
   'json',
@@ -86,6 +91,8 @@ final RegExp _nonAlnum = RegExp('[^A-Za-z0-9]+');
 final RegExp _nonAscii = RegExp(r'[^\x00-\x7f]', unicode: true);
 final RegExp _leadingDigit = RegExp('^[0-9]');
 final RegExp _leadingUnderscores = RegExp('^_+');
+final RegExp _stringSyntax = RegExp(r"[\\'$]");
+final RegExp _control = RegExp(r'[\x00-\x1f\x7f]');
 
 // A non-ASCII character becomes its own `uXXXX` word.
 List<String> _words(String s) => s
@@ -151,31 +158,19 @@ String enumConstantName(String value) =>
 
 /// A Dart string literal for [value] in generated code.
 String stringLiteral(String value) {
-  final buffer = StringBuffer("'");
-  for (var i = 0; i < value.length; i++) {
-    final cu = value.codeUnitAt(i);
-    switch (cu) {
-      case 0x5c: // \
-        buffer.write(r'\\');
-      case 0x27: // '
-        buffer.write(r"\'");
-      case 0x24: // $
-        buffer.write(r'\$');
-      case 0x0a: // \n
-        buffer.write(r'\n');
-      case 0x0d: // \r
-        buffer.write(r'\r');
-      case 0x09: // \t
-        buffer.write(r'\t');
-      default:
-        if (cu < 0x20 || cu == 0x7f) {
-          buffer.write(r'\x');
-          buffer.write(cu.toRadixString(16).padLeft(2, '0'));
-        } else {
-          buffer.writeCharCode(cu);
-        }
-    }
-  }
-  buffer.write("'");
-  return buffer.toString();
+  final escaped = value.replaceAllMapped(_stringSyntax, (m) => '\\${m[0]}');
+  return "'${_escapeControls(escaped)}'";
 }
+
+/// [text] as inline code for a doc comment, always on one line.
+String inlineCode(String text) => '`${_escapeControls(text)}`';
+
+String _escapeControls(String text) => text.replaceAllMapped(
+  _control,
+  (m) => switch (m[0]!) {
+    '\n' => r'\n',
+    '\r' => r'\r',
+    '\t' => r'\t',
+    final c => '\\x${c.codeUnitAt(0).toRadixString(16).padLeft(2, '0')}',
+  },
+);

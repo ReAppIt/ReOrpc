@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:dio/dio.dart' show CancelToken;
 import 'package:http_parser/http_parser.dart' show parseHttpDate;
 import 'package:re_orpc/src/client/adapters/standard/link.dart';
 import 'package:re_orpc/src/client/adapters/standard/plugin.dart';
 import 'package:re_orpc/src/client/error.dart';
 import 'package:re_orpc/src/shared/iterator.dart';
+import 'package:re_orpc/src/shared/signal.dart';
 import 'package:re_orpc/src/standard_server/types.dart';
 import 'package:re_orpc/src/standard_server/utils.dart';
 
@@ -105,7 +105,7 @@ class RetryAfterLinkPlugin extends StandardLinkPlugin {
         }
 
         try {
-          await _sleep(retryAfter, signal: interceptorOptions.signal);
+          await sleep(retryAfter, signal: interceptorOptions.signal);
         } on Object {
           // Signal was cancelled while waiting.
         }
@@ -172,30 +172,4 @@ DateTime? _tryParseHttpDate(String value) {
   } on FormatException {
     return null;
   }
-}
-
-Future<void> _sleep(Duration duration, {CancelToken? signal}) {
-  if (signal != null && signal.isCancelled) {
-    return Future<void>.error(signal.cancelError!);
-  }
-
-  final completer = Completer<void>();
-  final timer = Timer(duration.isNegative ? Duration.zero : duration, () {
-    if (!completer.isCompleted) {
-      completer.complete();
-    }
-  });
-
-  if (signal != null) {
-    unawaited(
-      signal.whenCancel.then((cancelError) {
-        if (!completer.isCompleted) {
-          timer.cancel();
-          completer.completeError(cancelError);
-        }
-      }),
-    );
-  }
-
-  return completer.future;
 }

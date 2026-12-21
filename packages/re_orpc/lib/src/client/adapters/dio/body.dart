@@ -44,7 +44,8 @@ final _bodyUsed = Expando<bool>('reOrpcDioBodyUsed');
 
 /// Decodes a Dio [responseBody] into a standard body using [headers] or [hint].
 ///
-/// Throws [StateError] if called more than once for a non-empty body hint.
+/// Without a body hint, only an empty body is [undefined]; other bytes are
+/// returned as they are. Throws [StateError] if the body was already read.
 Future<Object?> toStandardBody(
   ResponseBody responseBody,
   StandardHeaders headers, {
@@ -53,9 +54,9 @@ Future<Object?> toStandardBody(
   void Function()? onClose,
   @internal StreamPauseController? pauseController,
 }) async {
-  final effectiveHint = hint ?? resolveStandardBodyHint(headers);
-
-  if (effectiveHint == StandardBodyHint.none) {
+  final resolvedHint = hint ?? resolveStandardBodyHint(headers);
+  final isDeclared = hint != null || headers.containsKey('standard-server');
+  if (resolvedHint == StandardBodyHint.none && isDeclared) {
     return undefined;
   }
 
@@ -64,9 +65,11 @@ Future<Object?> toStandardBody(
   }
   _bodyUsed[responseBody] = true;
 
-  switch (effectiveHint) {
+  switch (resolvedHint) {
+    // A proxy or captive portal can send a page without a content type.
     case StandardBodyHint.none:
-      return undefined;
+      final bytes = await _readBytes(responseBody.stream);
+      return bytes.isEmpty ? undefined : bytes;
 
     case StandardBodyHint.json:
       final text = await _readUtf8(responseBody.stream);
@@ -99,15 +102,7 @@ Future<String> _readUtf8(
   Stream<Uint8List> stream, {
   bool allowMalformed = false,
 }) async {
-  final decoder = allowMalformed
-      ? const Utf8Decoder(allowMalformed: true)
-      : utf8.decoder;
-  final buffer = StringBuffer();
-  await for (final chunk in decoder.bind(stream)) {
-    buffer.write(chunk);
-  }
-  final text = buffer.toString();
-  return text.startsWith('\uFEFF') ? text.substring(1) : text;
+  return utf8.decode(await _readBytes(stream), allowMalformed: allowMalformed);
 }
 
 Future<Uint8List> _readBytes(Stream<Uint8List> stream) async {

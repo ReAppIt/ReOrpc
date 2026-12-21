@@ -7,8 +7,6 @@ import 'package:re_orpc/src/client/adapters/standard/plugin.dart';
 import 'package:re_orpc/src/client/adapters/standard/rpc_link_codec.dart';
 import 'package:re_orpc/src/client/rpc_serializer.dart';
 import 'package:re_orpc/src/client/types.dart';
-import 'package:re_orpc/src/standard_server/types.dart';
-import 'package:re_orpc/src/standard_server/utils.dart';
 
 /// Client link that speaks the oRPC HTTP protocol over Dio 5.
 class RPCLink extends StandardLink {
@@ -41,8 +39,14 @@ class RPCLink extends StandardLink {
            url: url,
            headers: headers == null
                ? null
-               : (options, path, input) async =>
-                     _toStandardHeaders(await headers(options, path, input)),
+               : (options, path, input) async => {
+                   for (final MapEntry(:key, :value) in (await headers(
+                     options,
+                     path,
+                     input,
+                   )).entries)
+                     key: [value],
+                 },
            method: method,
            fallbackMethod: fallbackMethod,
            maxUrlLength: maxUrlLength,
@@ -69,14 +73,4 @@ class RPCLink extends StandardLink {
   /// Closes the underlying [Dio] client if this link created it.
   void close({bool force = false}) =>
       (transport as DioLinkTransport).close(force: force);
-}
-
-StandardHeaders _toStandardHeaders(Map<String, String> headers) {
-  var result = <String, List<String>>{};
-  for (final entry in headers.entries) {
-    result = mergeStandardHeaders(result, {
-      entry.key.toLowerCase(): [entry.value],
-    });
-  }
-  return result;
 }

@@ -605,7 +605,7 @@ void main() {
     );
 
     test(
-      'union and const-literal decoders reject unknown tags and wrong literals',
+      'union decoders accept unknown tags and reject malformed known variants',
       () async {
         link.nextResponse = <String, Object?>{'kind': 'circle', 'radius': 5};
         final circle = await api.inferred.shape(
@@ -615,8 +615,17 @@ void main() {
         expect(circle.asCircle?.radius, 5.0);
         expect(circle.asSquare, isNull);
 
+        // A variant added by a newer backend.
+        link.nextResponse = <String, Object?>{'kind': 'triangle', 'sides': 3};
+        final unknown = await api.inferred.shape(
+          InferredShapeInput(kind: InferredShapeInputKind.circle),
+        );
+        expect(unknown.kind, 'triangle');
+        expect(unknown['sides'], 3);
+        expect(unknown.asCircle, isNull);
+        expect(unknown.asSquare, isNull);
+
         for (final bad in [
-          <String, Object?>{'kind': 'triangle', 'sides': 3},
           <String, Object?>{'radius': 5},
           <String, Object?>{'kind': 123, 'radius': 5},
           <String, Object?>{'kind': 'circle', 'radius': 'five'},

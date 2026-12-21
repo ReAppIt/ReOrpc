@@ -231,7 +231,7 @@ void main() {
         expect(decoders, hasLength(3));
         expect(decoders.first, contains("case 'circle':"));
         expect(decoders.first, contains("case 'square':"));
-        expect(decoders.first, contains('throw FormatException'));
+        expect(decoders.first, isNot(contains('default:')));
       },
     );
 

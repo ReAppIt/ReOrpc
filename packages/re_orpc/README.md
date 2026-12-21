@@ -187,7 +187,8 @@ if (result.isSuccess) {
 
 Unfollowed 3xx responses, HTML pages from proxies or captive portals, and
 invalid wire envelopes throw `MalformedResponseError` (a subclass of
-`ResponseError`), never a decoded result.
+`ResponseError`), never a decoded result. A failed connection, including one
+lost while the response is read, throws a `DioException`.
 
 ### Native types
 
@@ -271,8 +272,9 @@ final resumed = api.streams.ticks(
 );
 ```
 
-A stream that closes without `event: close` or `event: error` fails with
-`EventStreamDecoderError`.
+A stream that ends without `event: close` or `event: error` fails with
+`EventStreamDecoderError`, and one whose connection is lost fails with a
+`DioException`. `RetryLinkPlugin` can reopen both.
 
 ### Headers and authentication
 
@@ -482,14 +484,16 @@ await live.close();
   follow-up fetch so the last emitted value is never older than the last change.
 - One shared `changes` stream opens with the first watcher, closes with the
   last, and reconnects after failure with a growing, capped delay (customize
-  with `reconnectDelay:`). Every reconnect refetches all watchers.
-- Have the server yield once immediately after subscribing: the first event on
-  every connection refetches all watchers regardless of its namespaces, closing
-  the gap between initial fetch and subscription.
+  with `reconnectDelay:`).
+- Have the server yield once immediately after subscribing. The first event on
+  every connection refetches all watchers regardless of its namespaces, which
+  covers changes missed before the subscription or while reconnecting. Without
+  that event, nothing refetches after a reconnect until the next change.
 - A failed fetch emits an error event and does not end the stream.
-- `pause()` closes the changes stream and drops the result of a fetch in
-  flight; `resume()` reopens it and refetches every watcher. A watcher whose own
-  subscription is paused fetches nothing until it resumes, then at most once.
+- `pause()` closes the changes stream and abandons any fetch in flight;
+  `resume()` reopens it and refetches every watcher at once, even if an
+  abandoned fetch still hangs. A watcher whose own subscription is paused
+  fetches nothing until it resumes, then at most once.
 
 ## Not in 0.1
 

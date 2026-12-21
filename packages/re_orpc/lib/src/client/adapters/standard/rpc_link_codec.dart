@@ -68,7 +68,7 @@ class RPCLinkCodec implements StandardLinkCodec {
   ) async {
     var headers = _headers == null
         ? <String, List<String>>{}
-        : _normalizeHeaders(await _headers(options, path, input));
+        : normalizeStandardHeaders(await _headers(options, path, input));
 
     if (options.lastEventId != null) {
       headers = mergeStandardHeaders(headers, {
@@ -199,16 +199,6 @@ class RPCLinkCodec implements StandardLinkCodec {
 
     return StandardLinkCodecOutput(deserialized);
   }
-}
-
-StandardHeaders _normalizeHeaders(StandardHeaders headers) {
-  var normalized = <String, List<String>>{};
-  for (final entry in headers.entries) {
-    normalized = mergeStandardHeaders(normalized, {
-      entry.key.toLowerCase(): entry.value,
-    });
-  }
-  return normalized;
 }
 
 // Matches WHATWG URLSearchParams (application/x-www-form-urlencoded).

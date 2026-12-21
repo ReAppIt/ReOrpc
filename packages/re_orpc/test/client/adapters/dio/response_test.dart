@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:re_orpc/src/client/adapters/dio/response.dart';
+import 'package:re_orpc/src/shared/iterator.dart';
 import 'package:re_orpc/src/standard_server/types.dart';
 import 'package:re_orpc/src/undefined.dart';
 import 'package:test/test.dart';
@@ -53,6 +57,58 @@ void main() {
       final lazy = toStandardLazyResponse(response);
       expect(lazy.status, 204);
       expect(await lazy.resolveBody(), undefined);
+    });
+
+    test('reports a connection lost mid-body as a DioException', () async {
+      Response<ResponseBody> response(String contentType, Object error) {
+        final stream = Stream<Uint8List>.multi((controller) {
+          controller
+            ..add(utf8.encode('data: 1\n\n'))
+            ..addError(error, StackTrace.fromString('origin'))
+            ..close();
+        });
+        return Response<ResponseBody>(
+          requestOptions: RequestOptions(path: '/cut'),
+          statusCode: 200,
+          headers: Headers.fromMap({
+            'content-type': [contentType],
+          }),
+          data: ResponseBody(stream, 200),
+        );
+      }
+
+      final lost = StateError('connection closed');
+      final isLost = isA<DioException>()
+          .having((e) => e.type, 'type', DioExceptionType.connectionError)
+          .having((e) => e.error, 'error', same(lost))
+          .having((e) => e.requestOptions.path, 'path', '/cut')
+          .having((e) => '${e.stackTrace}', 'stackTrace', 'origin');
+
+      await expectLater(
+        toStandardLazyResponse(
+          response('application/json', lost),
+        ).resolveBody(),
+        throwsA(isLost),
+      );
+
+      final events =
+          (await toStandardLazyResponse(
+                response('text/event-stream', lost),
+              ).resolveBody())!
+              as AsyncIteratorObject<Object?, Object?>;
+      expect(await events.next(), const IteratorYield<Object?, Object?>(1));
+      await expectLater(events.next(), throwsA(isLost));
+
+      final timeout = DioException.receiveTimeout(
+        timeout: const Duration(seconds: 1),
+        requestOptions: RequestOptions(path: '/cut'),
+      );
+      await expectLater(
+        toStandardLazyResponse(
+          response('application/json', timeout),
+        ).resolveBody(),
+        throwsA(same(timeout)),
+      );
     });
 
     test('forwards explicit body hint to toStandardBody', () async {

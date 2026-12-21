@@ -116,15 +116,17 @@ Procedure inputs take one of four forms:
 ### Naming, deduplication and decoding
 
 - Open string enums accept values not listed in `values`, so a client keeps
-  decoding if a newer backend adds a value.
+  decoding if a newer backend adds a value. A tagged union
+  accepts unknown tags too: every `as<Variant>` getter is then `null`, and the
+  tag getter and `operator []` still read the value.
 - Anonymous shapes are named after the procedure and field (`UsersGetOutput`,
   `TasksListOutputItem`). Equal anonymous shapes share one declared type and
   decoder, while every other site gets a `typedef` alias so signatures keep
   their own names and unrelated backend changes rename nothing in callers.
   Named `$ref` components keep their component name everywhere.
-- Dart reserved words get a `_` suffix (`default_`), leading underscores on
-  object keys are stripped so getters stay public, and leading digits get a `$`
-  prefix.
+- Dart reserved words and the type names `bool`, `double`, `int`, and `num`
+  get a `_` suffix (`default_`, `int_`), leading underscores on object keys are
+  stripped so getters stay public, and leading digits get a `$` prefix.
 - Every procedure output, event, return value, and typed error payload is
   validated eagerly in a generated decoder that throws `FormatException`
   prefixed with the dotted procedure path instead of letting `TypeError` escape

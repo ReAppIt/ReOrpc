@@ -3,15 +3,8 @@ import 'package:re_orpc/src/standard_server/types.dart';
 import 'package:re_orpc/src/standard_server/utils.dart';
 
 /// Converts Dio response [headers] into lower-cased [StandardHeaders].
-StandardHeaders toStandardHeaders(Headers headers) {
-  var result = <String, List<String>>{};
-  for (final entry in headers.map.entries) {
-    result = mergeStandardHeaders(result, {
-      entry.key.toLowerCase(): entry.value,
-    });
-  }
-  return result;
-}
+StandardHeaders toStandardHeaders(Headers headers) =>
+    normalizeStandardHeaders(headers.map);
 
 /// Converts [standardHeaders] into a map accepted by Dio `Options.headers`.
 ///

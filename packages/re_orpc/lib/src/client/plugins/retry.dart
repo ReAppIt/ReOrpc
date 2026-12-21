@@ -6,6 +6,7 @@ import 'package:re_orpc/src/client/adapters/standard/plugin.dart';
 import 'package:re_orpc/src/client/error.dart';
 import 'package:re_orpc/src/client/types.dart';
 import 'package:re_orpc/src/shared/iterator.dart';
+import 'package:re_orpc/src/shared/signal.dart';
 import 'package:re_orpc/src/standard_server/event_stream/meta.dart';
 
 /// Resolves the maximum retry count for a single call.
@@ -167,7 +168,7 @@ class RetryLinkPlugin extends StandardLinkPlugin {
       RetryCleanup? callback;
       var attempt = 1;
       var isIteratorAborted = false;
-      void Function()? cancelActiveSleep;
+      void Function()? wakeActiveSleep;
       CancelToken? iteratorCancelToken;
 
       Future<Object?> callNext({
@@ -231,12 +232,12 @@ class RetryLinkPlugin extends StandardLinkPlugin {
                 );
               }
 
-              await _sleep(
+              await sleep(
                 retryDelayDuration,
                 signal: updatedCallOptions.signal,
-                registerCancel: (cancel) => cancelActiveSleep = cancel,
+                registerWake: (wake) => wakeActiveSleep = wake,
               );
-              cancelActiveSleep = null;
+              wakeActiveSleep = null;
 
               if (isIteratorAborted) {
                 Error.throwWithStackTrace(
@@ -266,7 +267,7 @@ class RetryLinkPlugin extends StandardLinkPlugin {
               rethrow;
             }
           } finally {
-            cancelActiveSleep = null;
+            wakeActiveSleep = null;
             callback?.call(currentError == null);
             callback = null;
           }
@@ -329,8 +330,8 @@ class RetryLinkPlugin extends StandardLinkPlugin {
         },
         (state) async {
           isIteratorAborted = true;
-          cancelActiveSleep?.call();
-          cancelActiveSleep = null;
+          wakeActiveSleep?.call();
+          wakeActiveSleep = null;
 
           if (state is AsyncCleanupCancelled) {
             if (!iteratorCancelToken!.isCancelled) {
@@ -417,62 +418,7 @@ CancelToken _combineSignals(CancelToken? callerSignal, CancelToken inner) {
   }
 
   final combined = CancelToken();
-
-  void forward(CancelToken source) {
-    if (source.isCancelled) {
-      if (!combined.isCancelled) {
-        combined.cancel(source.cancelError?.error);
-      }
-      return;
-    }
-
-    unawaited(
-      source.whenCancel.then((cancelError) {
-        if (!combined.isCancelled) {
-          combined.cancel(cancelError.error);
-        }
-      }),
-    );
-  }
-
-  forward(callerSignal);
-  forward(inner);
+  forwardCancel(callerSignal, combined);
+  forwardCancel(inner, combined);
   return combined;
-}
-
-Future<void> _sleep(
-  Duration duration, {
-  CancelToken? signal,
-  void Function(void Function() cancel)? registerCancel,
-}) {
-  if (signal != null && signal.isCancelled) {
-    return Future<void>.error(signal.cancelError!);
-  }
-
-  final completer = Completer<void>();
-  final timer = Timer(duration.isNegative ? Duration.zero : duration, () {
-    if (!completer.isCompleted) {
-      completer.complete();
-    }
-  });
-
-  if (signal != null) {
-    unawaited(
-      signal.whenCancel.then((cancelError) {
-        if (!completer.isCompleted) {
-          timer.cancel();
-          completer.completeError(cancelError);
-        }
-      }),
-    );
-  }
-
-  registerCancel?.call(() {
-    if (!completer.isCompleted) {
-      timer.cancel();
-      completer.complete();
-    }
-  });
-
-  return completer.future;
 }

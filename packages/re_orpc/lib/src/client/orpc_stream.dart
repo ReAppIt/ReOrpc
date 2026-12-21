@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart' show CancelToken;
-import 'package:meta/meta.dart';
 import 'package:re_orpc/src/client/adapters/dio/event_stream.dart';
 import 'package:re_orpc/src/client/types.dart';
 import 'package:re_orpc/src/shared/iterator.dart';
+import 'package:re_orpc/src/shared/signal.dart';
 import 'package:re_orpc/src/standard_server/event_stream/meta.dart';
 
 /// Single-subscription event stream opened on listen and closed on cancel.
@@ -27,23 +27,6 @@ final class ORPCStream<TYield, TReturn> extends Stream<TYield> {
     // Prevent unhandled async errors when callers never await [returnValue].
     _returnCompleter.future.ignore();
   }
-
-  /// Creates a stream using internal pause coordination for procedure helpers.
-  @internal
-  ORPCStream.internal({
-    required Future<AsyncIteratorObject<Object?, Object?>> Function(
-      ClientOptions options,
-    )
-    open,
-    required TYield Function(Object? value) decodeEvent,
-    required TReturn Function(Object? value) decodeReturn,
-    ClientOptions options = const ClientOptions(),
-  }) : this(
-         open: open,
-         decodeEvent: decodeEvent,
-         decodeReturn: decodeReturn,
-         options: options,
-       );
 
   final Future<AsyncIteratorObject<Object?, Object?>> Function(
     ClientOptions options,
@@ -121,19 +104,8 @@ final class ORPCStream<TYield, TReturn> extends Stream<TYield> {
   }
 
   Future<void> _run() async {
-    final callerSignal = _options.signal;
-    if (callerSignal != null) {
-      if (callerSignal.isCancelled) {
-        _openCancelToken.cancel(callerSignal.cancelError?.error);
-      } else {
-        unawaited(
-          callerSignal.whenCancel.then((cancelError) {
-            if (!_openCancelToken.isCancelled) {
-              _openCancelToken.cancel(cancelError.error);
-            }
-          }),
-        );
-      }
+    if (_options.signal case final callerSignal?) {
+      forwardCancel(callerSignal, _openCancelToken);
     }
 
     final callOptions = ClientOptions(

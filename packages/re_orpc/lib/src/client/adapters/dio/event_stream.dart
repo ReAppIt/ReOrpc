@@ -101,10 +101,7 @@ final class _EventStreamReader {
     required this.pauseController,
   }) {
     _decoder = EventStreamDecoder(_messages.addLast);
-    final stringSink = StringConversionSink.fromStringSink(
-      _CallbackStringSink(_onDecodedText),
-    );
-    _byteSink = utf8.decoder.startChunkedConversion(stringSink);
+    _byteSink = utf8.decoder.startChunkedConversion(_TextSink(_onDecodedText));
 
     if (pauseController != null) {
       _removePauseListener = pauseController!.addListener(_onPauseChanged);
@@ -363,29 +360,14 @@ final class _EventStreamReader {
 EventMeta _messageMeta(EventStreamMessage message) =>
     EventMeta(id: message.id, retry: message.retry, comments: message.comments);
 
-final class _CallbackStringSink implements StringSink {
-  _CallbackStringSink(this._onWrite);
+final class _TextSink implements Sink<String> {
+  _TextSink(this._onText);
 
-  final void Function(String text) _onWrite;
-
-  @override
-  void write(Object? object) {
-    _onWrite(object.toString());
-  }
+  final void Function(String text) _onText;
 
   @override
-  void writeAll(Iterable<dynamic> objects, [String separator = '']) {
-    final buffer = StringBuffer()..writeAll(objects, separator);
-    _onWrite(buffer.toString());
-  }
+  void add(String text) => _onText(text);
 
   @override
-  void writeCharCode(int charCode) {
-    _onWrite(String.fromCharCode(charCode));
-  }
-
-  @override
-  void writeln([Object? object = '']) {
-    _onWrite('$object\n');
-  }
+  void close() {}
 }

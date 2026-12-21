@@ -46,6 +46,9 @@ final class EdgeApi {
   /// The `e` router.
   EdgeApiE get e => EdgeApiE._(_client);
 
+  /// The `names` router.
+  EdgeApiNames get names => EdgeApiNames._(_client);
+
   /// The `u` router.
   EdgeApiU get u => EdgeApiU._(_client);
 
@@ -290,6 +293,35 @@ final class EdgeApiE {
   );
 }
 
+/// The `names` router.
+final class EdgeApiNames {
+  const EdgeApiNames._(this._client);
+
+  final ORPCClient _client;
+
+  /// Calls `names.bool`.
+  Future<bool> bool_({Object? input = undefined, ClientOptions? options}) =>
+      callProcedure<bool>(
+        _client,
+        const <String>['names', 'bool'],
+        input,
+        _$decodeNamesBoolOutput,
+        options,
+      );
+
+  /// Calls `names.int`.
+  Future<NamesIntOutput> int_({
+    Object? input = undefined,
+    ClientOptions? options,
+  }) => callProcedure<NamesIntOutput>(
+    _client,
+    const <String>['names', 'int'],
+    input,
+    _$decodeNamesIntOutput,
+    options,
+  );
+}
+
 /// The `u` router.
 final class EdgeApiU {
   const EdgeApiU._(this._client);
@@ -365,6 +397,8 @@ extension type Circle.fromValue(Map<String, Object?> json) {
 }
 
 /// Discriminated union `Shape`, tagged by `kind`.
+///
+/// A tag added by a newer backend leaves every `as` getter `null`.
 extension type Shape.fromValue(Map<String, Object?> json) {
   /// Creates a `circle` [Shape].
   Shape.circle(Circle value) : json = value.json;
@@ -404,6 +438,8 @@ extension type Square.fromValue(Map<String, Object?> json) implements Shape {
 }
 
 /// Discriminated union `BTrickyUnionOutput`, tagged by `kind`.
+///
+/// A tag added by a newer backend leaves every `as` getter `null`.
 extension type BTrickyUnionOutput.fromValue(Map<String, Object?> json) {
   /// Creates a `kind` [BTrickyUnionOutput].
   BTrickyUnionOutput.$kind(BTrickyUnionOutputKind value) : json = value.json;
@@ -629,6 +665,55 @@ extension type ECollectionsOutput.fromValue(Map<String, Object?> json) {
 /// Alias for [Circle].
 typedef ECollectionsBadStateErrorData = Circle;
 
+/// Open string enum `NamesIntOutputLineBreak`.
+extension type const NamesIntOutputLineBreak._(String value) implements String {
+  /// The `,` value.
+  static const $ = NamesIntOutputLineBreak._(',');
+
+  /// The `\n` value.
+  static const $$ = NamesIntOutputLineBreak._('\n');
+
+  /// The values this version of the API knows.
+  static const values = <NamesIntOutputLineBreak>[$, $$];
+}
+
+/// `NamesIntOutput` payload.
+extension type NamesIntOutput.fromValue(Map<String, Object?> json) {
+  /// Creates a [NamesIntOutput].
+  NamesIntOutput({
+    required bool bool_,
+    required int int_,
+    required double double_,
+    required double num_,
+    required NamesIntOutputLineBreak lineBreak,
+  }) : json = <String, Object?>{
+         'bool': bool_,
+         'int': int_,
+         'double': double_,
+         'num': num_,
+         'line\nbreak': lineBreak,
+       };
+
+  /// The `bool` field.
+  bool get bool_ => json['bool'] as bool;
+
+  /// The `int` field.
+  int get int_ => json['int'] as int;
+
+  /// The `double` field.
+  double get double_ => (json['double'] as num).toDouble();
+
+  /// The `num` field.
+  double get num_ => (json['num'] as num).toDouble();
+
+  /// The `line\nbreak` field.
+  NamesIntOutputLineBreak get lineBreak =>
+      json['line\nbreak'] as NamesIntOutputLineBreak;
+
+  /// Any field of the raw object.
+  Object? operator [](String key) => json[key];
+}
+
 const Object _$undefined = undefined;
 
 String _$decodeCOptNullableInputOutput(Object? value) =>
@@ -639,6 +724,8 @@ DFirstEnumOutput _$decodeDFirstEnumOutput(Object? value) =>
 
 DSecondEnumOutput _$decodeDSecondEnumOutput(Object? value) =>
     DFirstEnumOutput._(_$asString(value, 'd.secondEnum'));
+
+bool _$decodeNamesBoolOutput(Object? value) => _$asBool(value, 'names.bool');
 
 Circle _$decodeCircle(Object? value) {
   final map = _$asMap(value, 'Circle');
@@ -651,28 +738,22 @@ Circle _$decodeCircle(Object? value) {
 
 Shape _$decodeShape(Object? value) {
   final map = _$asMap(value, 'Shape');
-  final tag = _$asString(map['kind'], 'Shape.kind');
-  switch (tag) {
+  switch (_$asString(map['kind'], 'Shape.kind')) {
     case 'circle':
       _$decodeCircle(map);
     case 'square':
       _$decodeSquare(map);
-    default:
-      throw FormatException('Unexpected Shape.kind: $tag');
   }
   return Shape.fromValue(map);
 }
 
 BTrickyUnionOutput _$decodeBTrickyUnionOutput(Object? value) {
   final map = _$asMap(value, 'BTrickyUnionOutput');
-  final tag = _$asString(map['kind'], 'BTrickyUnionOutput.kind');
-  switch (tag) {
+  switch (_$asString(map['kind'], 'BTrickyUnionOutput.kind')) {
     case 'kind':
       _$decodeBTrickyUnionOutputKind(map);
     case 'default':
       _$decodeBTrickyUnionOutputDefault(map);
-    default:
-      throw FormatException('Unexpected BTrickyUnionOutput.kind: $tag');
   }
   return BTrickyUnionOutput.fromValue(map);
 }
@@ -775,6 +856,16 @@ ECollectionsOutput _$decodeECollectionsOutput(Object? value) {
   return ECollectionsOutput.fromValue(map);
 }
 
+NamesIntOutput _$decodeNamesIntOutput(Object? value) {
+  final map = _$asMap(value, 'NamesIntOutput');
+  _$asBool(map['bool'], 'NamesIntOutput.bool');
+  _$asInt(map['int'], 'NamesIntOutput.int');
+  _$asDouble(map['double'], 'NamesIntOutput.double');
+  _$asDouble(map['num'], 'NamesIntOutput.num');
+  _$asString(map['line\nbreak'], 'NamesIntOutput.line\nbreak');
+  return NamesIntOutput.fromValue(map);
+}
+
 Square _$decodeSquare(Object? value) {
   final map = _$asMap(value, 'Square');
   if (_$asString(map['kind'], 'Square.kind') != 'square') {
@@ -812,6 +903,9 @@ void _$asVoid(Object? _) {}
 
 String _$asString(Object? value, String path) =>
     value is String ? value : throw FormatException('Expected String at $path');
+
+bool _$asBool(Object? value, String path) =>
+    value is bool ? value : throw FormatException('Expected bool at $path');
 
 int _$asInt(Object? value, String path) =>
     value is int ? value : throw FormatException('Expected int at $path');

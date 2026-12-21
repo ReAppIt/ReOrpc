@@ -730,6 +730,21 @@ void main() {
         'items.pattern',
         'output',
       );
+      expectFailure(
+        {
+          r'$ref': r'#/$defs/Node',
+          r'$defs': {
+            'Node': {
+              'type': 'object',
+              'properties': {
+                'next': {r'$ref': r'#/$defs/Node'},
+              },
+            },
+          },
+        },
+        'items.localRecursion',
+        r'Recursive `$ref` `#/$defs/Node`',
+      );
     });
 
     test('fails on invalid documents and duplicate kept operationIds', () {

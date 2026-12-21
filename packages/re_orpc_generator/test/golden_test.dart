@@ -561,6 +561,55 @@ final String _edgeCasesSpec = jsonEncode({
         },
       },
     },
+    // Members named like the types their siblings use, and text with newlines.
+    '/names/bool': {
+      'post': {
+        'operationId': 'names.bool',
+        'responses': {
+          '200': {
+            'description': 'OK',
+            'content': {
+              'application/json': {
+                'schema': {'type': 'boolean'},
+              },
+            },
+          },
+        },
+      },
+    },
+    '/names/int': {
+      'post': {
+        'operationId': 'names.int',
+        'responses': {
+          '200': {
+            'description': 'OK',
+            'content': {
+              'application/json': {
+                'schema': {
+                  'type': 'object',
+                  'properties': {
+                    'bool': {'type': 'boolean'},
+                    'int': {'type': 'integer'},
+                    'double': {'type': 'number'},
+                    'num': {'type': 'number'},
+                    'line\nbreak': {
+                      'anyOf': [
+                        {
+                          'type': 'string',
+                          'enum': [',', '\n'],
+                        },
+                        {'type': 'string', 'const': ','},
+                      ],
+                    },
+                  },
+                  'required': ['bool', 'int', 'double', 'num', 'line\nbreak'],
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 });
 

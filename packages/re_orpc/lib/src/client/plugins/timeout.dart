@@ -4,6 +4,7 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:re_orpc/src/client/adapters/standard/link.dart';
 import 'package:re_orpc/src/client/adapters/standard/plugin.dart';
 import 'package:re_orpc/src/shared/iterator.dart';
+import 'package:re_orpc/src/shared/signal.dart';
 
 /// Error thrown when an operation exceeds its configured time limit.
 final class TimeoutError implements Exception {
@@ -82,14 +83,7 @@ class TimeoutLinkPlugin extends StandardLinkPlugin {
       });
 
       if (callerSignal != null) {
-        unawaited(
-          callerSignal.whenCancel.then((cancelError) {
-            timer.cancel();
-            if (!combinedSignal.isCancelled) {
-              combinedSignal.cancel(cancelError.error);
-            }
-          }),
-        );
+        forwardCancel(callerSignal, combinedSignal);
       }
 
       try {
