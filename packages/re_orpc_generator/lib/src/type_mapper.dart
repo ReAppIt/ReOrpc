@@ -493,7 +493,7 @@ class TypeMapper {
       final raw = 'json[$keyLit]';
       buffer
         ..writeln()
-        ..writeln('  /// The `${field.key}` field.');
+        ..writeln('  /// The ${inlineCode(field.key)} field.');
       if (field.optional && field.type.isNullable) {
         buffer.writeln(
           '  ({${field.type.code} value})? get ${field.getter} => '
@@ -570,7 +570,7 @@ class TypeMapper {
   static String _enumKey(List<String> values) => StringEnumSchema(values).key;
 
   static List<String>? _stringLiterals(List<SchemaNode> members) {
-    final out = <String>[];
+    final out = <String>{};
     for (final m in members) {
       if (m is LiteralSchema && m.value is String) {
         out.add(m.value as String);
@@ -580,7 +580,7 @@ class TypeMapper {
         return null;
       }
     }
-    return out.isEmpty ? null : out;
+    return out.isEmpty ? null : out.toList();
   }
 
   EnumType _enumType(List<String> values, String context) {
@@ -612,7 +612,7 @@ class TypeMapper {
         constant = '\$$constant';
       }
       buffer
-        ..writeln('  /// The `$value` value.')
+        ..writeln('  /// The ${inlineCode(value)} value.')
         ..writeln(
           '  static const $constant = $name._(${stringLiteral(value)});',
         );
@@ -761,6 +761,7 @@ class TypeMapper {
     _unionsByKey.putIfAbsent(UnionSchema(nonNullMembers).key, () => type);
 
     final fieldLit = stringLiteral(union.field);
+    final fieldCode = inlineCode(union.field);
     final discriminatorGetter = fieldName(union.field);
     final usedMembers = <String>{discriminatorGetter};
 
@@ -833,12 +834,16 @@ class TypeMapper {
     }
 
     final buffer = StringBuffer()
-      ..writeln('/// Discriminated union `$name`, tagged by `${union.field}`.')
+      ..writeln('/// Discriminated union `$name`, tagged by $fieldCode.')
+      ..writeln('///')
+      ..writeln(
+        '/// A tag added by a newer backend leaves every `as` getter `null`.',
+      )
       ..writeln('extension type $name.fromValue(Map<String, Object?> json) {');
 
     for (final entry in variantEntries) {
       buffer
-        ..writeln('  /// Creates a `${entry.tag}` [$name].')
+        ..writeln('  /// Creates a ${inlineCode(entry.tag)} [$name].')
         ..writeln(
           '  $name.${entry.ctorName}(${entry.type.code} value) : '
           'json = value.json;',
@@ -847,7 +852,7 @@ class TypeMapper {
     }
 
     buffer
-      ..writeln('  /// The `${union.field}` tag that tells the variants apart.')
+      ..writeln('  /// The $fieldCode tag that tells the variants apart.')
       ..writeln(
         '  String get $discriminatorGetter => json[$fieldLit] as String;',
       );
@@ -855,7 +860,9 @@ class TypeMapper {
     for (final entry in variantEntries) {
       buffer
         ..writeln()
-        ..writeln('  /// This value as a `${entry.tag}` variant, or `null`.')
+        ..writeln(
+          '  /// This value as a ${inlineCode(entry.tag)} variant, or `null`.',
+        )
         ..writeln(
           '  ${entry.type.code}? get ${entry.asGetter} => '
           'json[$fieldLit] == ${stringLiteral(entry.tag)} '
@@ -879,9 +886,8 @@ class TypeMapper {
         ..writeln('$name $decoderName(Object? value) {')
         ..writeln('  final map = $mapHelper(value, ${stringLiteral(name)});')
         ..writeln(
-          '  final tag = $strHelper(map[$fieldLit], ${stringLiteral(tagPath)});',
-        )
-        ..writeln('  switch (tag) {');
+          '  switch ($strHelper(map[$fieldLit], ${stringLiteral(tagPath)})) {',
+        );
       for (final entry in variantEntries) {
         dec
           ..writeln('    case ${stringLiteral(entry.tag)}:')
@@ -889,16 +895,7 @@ class TypeMapper {
             '      ${tracker.useDecoder(entry.type.decoderName)}(map);',
           );
       }
-      final safeTagPath = tagPath
-          .replaceAll(r'\', r'\\')
-          .replaceAll("'", r"\'")
-          .replaceAll(r'$', r'\$');
       dec
-        ..writeln('    default:')
-        ..writeln(
-          '      throw FormatException('
-          "'Unexpected $safeTagPath: \$tag');",
-        )
         ..writeln('  }')
         ..writeln('  return $name.fromValue(map);')
         ..write('}');

@@ -170,6 +170,16 @@ Future<void> cancelStandardBody(Object? body) async {
   }
 }
 
+/// Lower-cases the names in [headers], joining the values of names that differ
+/// only by case.
+StandardHeaders normalizeStandardHeaders(Map<String, List<String>> headers) {
+  final normalized = <String, List<String>>{};
+  for (final MapEntry(:key, :value) in headers.entries) {
+    (normalized[key.toLowerCase()] ??= []).addAll(value);
+  }
+  return normalized;
+}
+
 /// Merges two [StandardHeaders] maps, concatenating non-empty value lists for shared keys.
 ///
 /// Keys of [a] stay in order, followed by keys present only in [b].

@@ -50,7 +50,7 @@ final class LiveQueries {
 
   /// Closes the changes stream, cancels any reconnect timer, and stops fetching.
   ///
-  /// In-flight fetches are ignored when they settle and emit nothing.
+  /// In-flight fetches are abandoned: whenever they settle, they emit nothing.
   /// Idempotent, and a no-op after [close].
   void pause() {
     if (_closed || _paused) {
@@ -59,7 +59,7 @@ final class LiveQueries {
     _paused = true;
     _reconnectAttempt = 0;
     for (final watcher in _watchers) {
-      watcher.discardFetch();
+      watcher.abandonFetch();
     }
     _disconnect();
   }
@@ -73,7 +73,7 @@ final class LiveQueries {
     }
     _paused = false;
     for (final watcher in _watchers.toList()) {
-      watcher.requestRefetch();
+      watcher.refetch();
     }
     _ensureConnected();
   }
@@ -155,7 +155,7 @@ final class LiveQueries {
     final matchAll = isFirstEvent || changed.contains(_allNamespaces);
     for (final watcher in _watchers.toList()) {
       if (matchAll || watcher.matchesAny(changed)) {
-        watcher.requestRefetch();
+        watcher.refetch();
       }
     }
   }
@@ -199,7 +199,7 @@ final class _LiveWatchStream<T> extends Stream<T> {
       cancelOnError: cancelOnError,
     );
     _owner._watchers.add(watcher);
-    watcher.requestRefetch();
+    watcher.refetch();
     _owner._ensureConnected();
     return subscription;
   }
@@ -218,96 +218,87 @@ final class _Watcher<T> {
     onCancel: _onCancel,
   );
 
-  bool _fetching = false;
-  bool _inFlightFetch = false;
-  bool _discardCurrentFetch = false;
-  bool _pendingRefetch = false;
-  bool _locallyPaused = false;
-  bool _cancelled = false;
-  bool _hasLastValue = false;
-  T? _lastValue;
+  bool _isStale = false;
+  bool _isPaused = false;
+  bool _isDone = false;
+  (T,)? _lastValue;
 
-  bool get _canRunFetch => !_cancelled && !_owner._paused && !_locallyPaused;
+  // Identifies the fetch whose result counts; null when none is running.
+  Object? _currentFetch;
 
   bool matchesAny(Set<String> namespaces) =>
       _namespaces.any(namespaces.contains);
 
-  void requestRefetch() {
-    _pendingRefetch = true;
-    if (!_fetching && _canRunFetch) {
-      unawaited(_runFetch());
-    }
+  /// Fetches now, or once the fetch in flight settles or the watcher resumes.
+  void refetch() {
+    _isStale = true;
+    _fetchIfDue();
   }
 
-  void discardFetch() {
-    if (_inFlightFetch) {
-      _discardCurrentFetch = true;
+  /// Drops the result of the fetch in flight, so the next resume fetches again.
+  void abandonFetch() {
+    if (_currentFetch != null) {
+      _currentFetch = null;
+      _isStale = true;
     }
   }
 
   void close() {
-    _cancelled = true;
+    _isDone = true;
+    abandonFetch();
     unawaited(controller.close());
   }
 
   void _onPause() {
-    _locallyPaused = true;
-    if (_inFlightFetch) {
-      _discardCurrentFetch = true;
-      _pendingRefetch = true;
-    }
+    _isPaused = true;
+    abandonFetch();
   }
 
   void _onResume() {
-    _locallyPaused = false;
-    if (!_fetching && _canRunFetch) {
+    _isPaused = false;
+    _fetchIfDue();
+  }
+
+  void _onCancel() {
+    _isDone = true;
+    abandonFetch();
+    _owner._removeWatcher(this);
+  }
+
+  void _fetchIfDue() {
+    final isActive = !_isDone && !_isPaused && !_owner._paused;
+    if (_isStale && isActive && _currentFetch == null) {
       unawaited(_runFetch());
     }
   }
 
-  void _onCancel() {
-    _cancelled = true;
-    _owner._removeWatcher(this);
+  Future<void> _runFetch() async {
+    final fetch = _currentFetch = Object();
+    _isStale = false;
+
+    void Function() emit;
+    try {
+      final value = await _fetch();
+      emit = () => _emitIfChanged(value);
+    } on Object catch (error, stackTrace) {
+      emit = () => controller.addError(error, stackTrace);
+    }
+    if (!identical(_currentFetch, fetch)) {
+      return;
+    }
+
+    _currentFetch = null;
+    emit();
+    // Let the listener pause or cancel before a queued refetch starts.
+    await Future<void>.microtask(() {});
+    _fetchIfDue();
   }
 
-  Future<void> _runFetch() async {
-    _fetching = true;
-    try {
-      while (_pendingRefetch && _canRunFetch) {
-        _pendingRefetch = false;
-        _inFlightFetch = true;
-        _discardCurrentFetch = false;
-
-        final T value;
-        try {
-          value = await _fetch();
-        } on Object catch (error, stackTrace) {
-          _inFlightFetch = false;
-          if (_discardCurrentFetch || !_canRunFetch) {
-            continue;
-          }
-          controller.addError(error, stackTrace);
-          // Let onError or cancelOnError run before starting a queued refetch.
-          await Future<void>.microtask(() {});
-          continue;
-        }
-
-        _inFlightFetch = false;
-        if (_discardCurrentFetch || !_canRunFetch) {
-          continue;
-        }
-
-        final changed = !_hasLastValue || !_equality.equals(_lastValue, value);
-        if (changed) {
-          _hasLastValue = true;
-          _lastValue = value;
-          controller.add(value);
-          // Let onData run so pause or cancel takes effect before refetching.
-          await Future<void>.microtask(() {});
-        }
-      }
-    } finally {
-      _fetching = false;
+  void _emitIfChanged(T value) {
+    if (_lastValue case (final last,) when _equality.equals(last, value)) {
+      return;
     }
+    _lastValue = (value,);
+    controller.add(value);
   }
 }

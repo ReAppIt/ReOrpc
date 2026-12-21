@@ -996,7 +996,7 @@ void main() {
     );
 
     test(
-      'in-flight fetch error while paused is discarded and quick resume runs fresh fetch after it settles',
+      'resume fetches at once even if the fetch abandoned by pause never settles',
       () {
         fakeAsync((async) {
           final source = _FakeChangesSource();
@@ -1020,19 +1020,18 @@ void main() {
           live.resume();
           async.flushMicrotasks();
 
-          // One fetch at a time: fetch #2 does not start until fetch #1 settles.
-          expect(completers, hasLength(1));
-
-          // Fetch #1 fails (e.g. backgrounded socket error) -> ignored, fetch #2 starts.
-          completers[0].completeError(Exception('socket killed in background'));
-          async.flushMicrotasks();
-          expect(errors, isEmpty);
+          // Fetch #1 may hang on a socket killed in the background.
           expect(completers, hasLength(2));
-
           completers[1].complete(42);
           async.flushMicrotasks();
           expect(values, [42]);
+
+          // Fetch #1 fails late -> ignored, and it starts nothing.
+          completers[0].completeError(Exception('socket killed in background'));
+          async.flushMicrotasks();
+          expect(values, [42]);
           expect(errors, isEmpty);
+          expect(completers, hasLength(2));
 
           unawaited(sub.cancel());
           async.flushMicrotasks();
@@ -1339,8 +1338,8 @@ void main() {
           sub.resume();
           async.flushMicrotasks();
 
-          // One fetch at a time: fetch #2 waits for fetch #1 to settle.
-          expect(completers, hasLength(1));
+          // Fetch #1 is abandoned; the change and the resume share fetch #2.
+          expect(completers, hasLength(2));
 
           completers[0].complete(1);
           async.flushMicrotasks();

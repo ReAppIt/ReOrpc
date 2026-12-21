@@ -268,10 +268,20 @@ void main() {
   });
 
   group('plain cut and silent streams', () {
-    test(
-      '/plain/cut-stream (mid-event) yields event 1 then fails with EventStreamDecoderError',
-      () async {
-        final plainLink = RPCLink(origin: server.origin, url: '/plain');
+    for (final (url, isExpected) in [
+      ('/plain', isA<EventStreamDecoderError>()),
+      ('/plain?mode=eof', isA<EventStreamDecoderError>()),
+      (
+        '/plain?mode=drop',
+        isA<DioException>().having(
+          (e) => e.type,
+          'type',
+          DioExceptionType.connectionError,
+        ),
+      ),
+    ]) {
+      test('$url cut-stream yields event 1 then fails', () async {
+        final plainLink = RPCLink(origin: server.origin, url: url);
         addTearDown(() => plainLink.close(force: true));
 
         final stream = streamProcedure<Map<String, Object?>, void>(
@@ -298,46 +308,9 @@ void main() {
           {'n': 1},
         ]);
         expect(getEventMeta(events.single), const EventMeta(id: '1'));
-        expect(errors, [isA<EventStreamDecoderError>()]);
-      },
-    );
-
-    test(
-      '/plain/cut-stream?mode=eof yields event 1 then fails with EventStreamDecoderError',
-      () async {
-        final plainLink = RPCLink(
-          origin: server.origin,
-          url: '/plain?mode=eof',
-        );
-        addTearDown(() => plainLink.close(force: true));
-
-        final stream = streamProcedure<Map<String, Object?>, void>(
-          ORPCClient(plainLink),
-          const ['cut-stream'],
-          undefined,
-          (v) => v! as Map<String, Object?>,
-          (_) {},
-          null,
-        );
-
-        final events = <Map<String, Object?>>[];
-        final errors = <Object>[];
-        final done = Completer<void>();
-        final sub = stream.listen(
-          events.add,
-          onError: errors.add,
-          onDone: done.complete,
-        );
-        await done.future;
-        await sub.cancel();
-
-        expect(events, [
-          {'n': 1},
-        ]);
-        expect(getEventMeta(events.single), const EventMeta(id: '1'));
-        expect(errors, [isA<EventStreamDecoderError>()]);
-      },
-    );
+        expect(errors, [isExpected]);
+      });
+    }
 
     test(
       '/plain/silent-stream fails after short eventStreamIdleTimeout and closes connection',

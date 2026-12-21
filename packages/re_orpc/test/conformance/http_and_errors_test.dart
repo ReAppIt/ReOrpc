@@ -329,6 +329,16 @@ void main() {
       );
     });
 
+    test('/plain/untyped (no content type) is never a result', () async {
+      final link = RPCLink(origin: server.origin, url: '/plain');
+      addTearDown(() => link.close(force: true));
+
+      await expectLater(
+        ORPCClient(link).child('untyped').call(),
+        throwsA(isA<MalformedResponseError>()),
+      );
+    });
+
     test(
       '/plain/redirect (unfollowed 302) throws MalformedResponseError',
       () async {

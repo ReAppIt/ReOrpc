@@ -27,6 +27,7 @@ Dart paths are under `lib/src/`. Upstream paths are relative to `packages/` in
 | `shared/interceptor.dart` | `orpc:shared/src/interceptor.ts` (without `onReadableStreamError`) |
 | `shared/iterator.dart` | `ss:shared/src/iterator.ts` (`AsyncIteratorClass`) and `orpc:shared/src/iterator.ts` (`wrapAsyncIterator`) |
 | `shared/plugin.dart` | `orpc:shared/src/plugin.ts` |
+| `shared/signal.dart` | `orpc:shared/src/signal.ts` (`anyAbortSignal`, as `forwardCancel`) and `ss:shared/src/time.ts` (`sleep`) (internal, not exported) |
 | `standard_server/types.dart` | `ss:core/src/types.ts` (client-side types, without `StandardLazyRequest`) |
 | `standard_server/utils.dart` | `ss:core/src/utils.ts` |
 | `standard_server/event_stream/types.dart` | `ss:core/src/event-stream/types.ts` |
@@ -159,7 +160,12 @@ against the real `@orpc/server` `2.0.0-beta.55` in `conformance/`.
   or JSON bodies. `toStandardBody` reads `text/*` non-JSON responses as UTF-8
   strings (for `MalformedResponseError` message inference) and other non-JSON
   responses as `Uint8List`, throwing `StateError` if a body stream is read
-  twice.
+  twice. A body sent without any body hint is returned as `Uint8List` (upstream
+  ignores it), so a proxy page fails as a `MalformedResponseError` instead of
+  reading as an empty result. JSON with invalid UTF-8 is malformed too, where
+  `fetch` substitutes U+FFFD.
+- **Lost connections.** `toStandardLazyResponse` reports any stream error while
+  reading a body as a `DioException`, so callers never see `dart:io` errors.
 
 ### Plugins
 

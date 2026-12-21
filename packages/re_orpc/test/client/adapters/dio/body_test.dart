@@ -35,6 +35,17 @@ void main() {
       });
     });
 
+    test('the last of two names that differ only by case wins', () {
+      final (_, headers) = toDioBody(undefined, {
+        'authorization': ['old'],
+        'Authorization': ['new'],
+      });
+
+      expect(headers, {
+        'authorization': ['new'],
+      });
+    });
+
     test('json encodes payload and sets application/json', () {
       final (body, headers) = toDioBody({'foo': 'bar'}, baseHeaders);
 
@@ -97,13 +108,24 @@ void main() {
       );
     });
 
-    test('returns undefined when hint is none', () async {
+    test('returns undefined when the declared hint is none', () async {
       final body = ResponseBody.fromString('ignored', 200);
       expect(
         await toStandardBody(body, const {
           'standard-server': ['none'],
         }),
         undefined,
+      );
+    });
+
+    test('returns the bytes of a body sent without a content type', () async {
+      expect(
+        await toStandardBody(ResponseBody.fromString('', 200), const {}),
+        undefined,
+      );
+      expect(
+        await toStandardBody(ResponseBody.fromString('<h1>', 200), const {}),
+        utf8.encode('<h1>'),
       );
     });
 

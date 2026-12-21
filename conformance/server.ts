@@ -111,6 +111,14 @@ function handlePlainRoute(
       return true
     }
 
+    case '/plain/untyped': {
+      // Chunked, so the response has neither a content-type nor a content-length.
+      res.statusCode = 200
+      res.write('<!doctype html><html><body>')
+      res.end('<h1>Captive Portal</h1></body></html>')
+      return true
+    }
+
     case '/plain/redirect': {
       res.statusCode = 302
       res.setHeader('location', '/plain/html')
@@ -137,6 +145,9 @@ function handlePlainRoute(
       if (mode === 'eof') {
         // Ends cleanly after a complete event without sending event: close.
         res.end()
+      } else if (mode === 'drop') {
+        // Drops the connection without ending the response.
+        res.write('data: {"json":{"n":2}', () => res.destroy())
       } else {
         // Cut in the middle of an event with no terminating blank line.
         res.write('data: {"json":{"n":2}')

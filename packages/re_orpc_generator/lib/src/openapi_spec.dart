@@ -585,6 +585,7 @@ final class _SpecParser {
   final Map<String, Object?> _rawComponents;
   final Map<String, SchemaNode> parsedComponents = {};
   final Set<String> _parsingComponents = {};
+  final Set<Object?> _parsingDefs = Set.identity();
 
   ProcedureSpec parseOperation(
     String operationId,
@@ -1124,14 +1125,25 @@ final class _SpecParser {
             '$procedure at $path: Unresolved `\$ref` `$ref`.',
           );
         }
-        return wrapNullable(
-          _parseSchema(
-            defs[defName],
-            procedure: procedure,
-            path: '$path.\$defs.$defName',
-            localDefs: defs,
-          ),
-        );
+        final target = defs[defName];
+        if (target is Map && !_parsingDefs.add(target)) {
+          throw FormatException(
+            '$procedure at $path: Recursive `\$ref` `$ref` is only supported '
+            'in `components.schemas`.',
+          );
+        }
+        try {
+          return wrapNullable(
+            _parseSchema(
+              target,
+              procedure: procedure,
+              path: '$path.\$defs.$defName',
+              localDefs: defs,
+            ),
+          );
+        } finally {
+          _parsingDefs.remove(target);
+        }
       }
       throw FormatException(
         '$procedure at $path: Unsupported or unresolved `\$ref` `$ref`.',

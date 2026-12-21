@@ -969,6 +969,8 @@ extension type InferredShapeInput.fromValue(Map<String, Object?> json) {
 }
 
 /// Discriminated union `InferredShapeOutput`, tagged by `kind`.
+///
+/// A tag added by a newer backend leaves every `as` getter `null`.
 extension type InferredShapeOutput.fromValue(Map<String, Object?> json) {
   /// Creates a `circle` [InferredShapeOutput].
   InferredShapeOutput.circle(InferredShapeOutputCircle value)
@@ -1459,6 +1461,8 @@ extension type SchemasTupleAndRecordOutput.fromValue(
 }
 
 /// Discriminated union `SchemasUnionInput`, tagged by `kind`.
+///
+/// A tag added by a newer backend leaves every `as` getter `null`.
 extension type SchemasUnionInput.fromValue(Map<String, Object?> json) {
   /// Creates a `text` [SchemasUnionInput].
   SchemasUnionInput.text(SchemasUnionInputText value) : json = value.json;
@@ -1911,14 +1915,11 @@ Money _$decodeMoney(Object? value) {
 
 InferredShapeOutput _$decodeInferredShapeOutput(Object? value) {
   final map = _$asMap(value, 'InferredShapeOutput');
-  final tag = _$asString(map['kind'], 'InferredShapeOutput.kind');
-  switch (tag) {
+  switch (_$asString(map['kind'], 'InferredShapeOutput.kind')) {
     case 'circle':
       _$decodeInferredShapeOutputCircle(map);
     case 'square':
       _$decodeInferredShapeOutputSquare(map);
-    default:
-      throw FormatException('Unexpected InferredShapeOutput.kind: $tag');
   }
   return InferredShapeOutput.fromValue(map);
 }
@@ -2018,14 +2019,11 @@ SchemasTupleAndRecordOutput _$decodeSchemasTupleAndRecordOutput(Object? value) {
 
 SchemasUnionInput _$decodeSchemasUnionInput(Object? value) {
   final map = _$asMap(value, 'SchemasUnionInput');
-  final tag = _$asString(map['kind'], 'SchemasUnionInput.kind');
-  switch (tag) {
+  switch (_$asString(map['kind'], 'SchemasUnionInput.kind')) {
     case 'text':
       _$decodeSchemasUnionInputText(map);
     case 'metric':
       _$decodeSchemasUnionInputMetric(map);
-    default:
-      throw FormatException('Unexpected SchemasUnionInput.kind: $tag');
   }
   return SchemasUnionInput.fromValue(map);
 }

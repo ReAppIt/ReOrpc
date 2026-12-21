@@ -18,6 +18,9 @@ void main() {
       expect(lowerCamel('2fa'), r'$2fa');
       expect(lowerCamel('json'), 'json_');
       expect(lowerCamel('fromValue'), 'fromValue_');
+      for (final type in ['bool', 'double', 'int', 'num']) {
+        expect(lowerCamel(type), '${type}_');
+      }
     });
 
     test('pascal builds type names including screaming snake case', () {
@@ -76,6 +79,11 @@ void main() {
     test('stringLiteral escapes Dart string syntax', () {
       expect(stringLiteral(r"it's $x"), r"'it\'s \$x'");
       expect(stringLiteral('a\tb\n\x00c'), r"'a\tb\n\x00c'");
+    });
+
+    test('inlineCode keeps text on one line', () {
+      expect(inlineCode(r"it's $x"), r"`it's $x`");
+      expect(inlineCode('a\r\nb'), r'`a\r\nb`');
     });
   });
 }

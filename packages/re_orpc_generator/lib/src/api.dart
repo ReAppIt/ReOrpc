@@ -79,7 +79,7 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
     final name = types.reserveName('${prefix}Error');
     final usedGetters = {..._errorWrapperReserved};
     final buffer = StringBuffer()
-      ..writeln('/// Typed errors for `${procedure.operationId}`.')
+      ..writeln('/// Typed errors for ${inlineCode(procedure.operationId)}.')
       ..writeln(
         'extension type const $name(ORPCError error) implements ORPCError {',
       );
@@ -107,9 +107,10 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
       }
       final nullableDataType = rawDataType.asNullable;
       final errorPath = '${procedure.operationId}.${err.code}.data';
+      final codeText = inlineCode(err.code);
 
       buffer
-        ..writeln('  /// Whether this error has code `${err.code}`.')
+        ..writeln('  /// Whether this error has code $codeText.')
         ..writeln(
           '  bool get $isGetter => error.defined && '
           'error.code == ${stringLiteral(err.code)};',
@@ -118,7 +119,7 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
 
       if (rawDataType is AnyType) {
         buffer
-          ..writeln('  /// The `${err.code}` error data, or `null`.')
+          ..writeln('  /// The $codeText error data, or `null`.')
           ..writeln(
             '  Object? get $dataGetter => $isGetter ? error.data : null;',
           );
@@ -129,7 +130,7 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
           tracker,
         );
         buffer
-          ..writeln('  /// The `${err.code}` error data, or `null`.')
+          ..writeln('  /// The $codeText error data, or `null`.')
           ..writeln(
             '  ${nullableDataType.code} get $dataGetter => '
             '$isGetter ? $expr : null;',
@@ -138,7 +139,7 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
         final expr = rawDataType.decodeExpr('error.data', errorPath, tracker);
         buffer
           ..writeln(
-            '  /// The `${err.code}` error data, or `null` if this is another '
+            '  /// The $codeText error data, or `null` if this is another '
             'error.',
           )
           ..writeln(
@@ -179,7 +180,7 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
         ..writeln('  final ORPCClient _client;');
     } else {
       buffer
-        ..writeln('/// The `${path.join('.')}` router.')
+        ..writeln('/// The ${inlineCode(path.join('.'))} router.')
         ..writeln('final class $className {')
         ..writeln('  const $className._(this._client);')
         ..writeln()
@@ -214,7 +215,7 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
       addMember(
         getter,
         'router `${childPath.join('.')}`',
-        '  /// The `${childPath.join('.')}` router.\n'
+        '  /// The ${inlineCode(childPath.join('.'))} router.\n'
             '  $childClass get $getter => $childClass._(_client);\n',
       );
     }
@@ -262,7 +263,7 @@ String apiCodegen(OpenApiSpec spec, String apiName) {
 
       final doc = procedure.description != null
           ? '${formatDocComment(procedure.description!, indent: '  ')}\n'
-          : '  /// Calls `${procedure.operationId}`.\n';
+          : '  /// Calls ${inlineCode(procedure.operationId)}.\n';
 
       final String methodCode;
       switch (procedure.output) {

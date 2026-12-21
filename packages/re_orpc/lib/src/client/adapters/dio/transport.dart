@@ -7,6 +7,7 @@ import 'package:re_orpc/src/client/adapters/dio/headers.dart';
 import 'package:re_orpc/src/client/adapters/dio/response.dart';
 import 'package:re_orpc/src/client/adapters/standard/transport.dart';
 import 'package:re_orpc/src/client/types.dart';
+import 'package:re_orpc/src/shared/signal.dart';
 import 'package:re_orpc/src/standard_server/event_stream/error.dart';
 import 'package:re_orpc/src/standard_server/types.dart';
 
@@ -55,19 +56,8 @@ class DioLinkTransport implements StandardLinkTransport {
 
     // Internal token lets stream cancellation abort Dio's underlying socket.
     final requestCancelToken = CancelToken();
-    final callerSignal = request.signal ?? options.signal;
-    if (callerSignal != null) {
-      if (callerSignal.isCancelled) {
-        requestCancelToken.cancel(callerSignal.cancelError?.error);
-      } else {
-        unawaited(
-          callerSignal.whenCancel.then((cancelError) {
-            if (!requestCancelToken.isCancelled) {
-              requestCancelToken.cancel(cancelError.error);
-            }
-          }),
-        );
-      }
+    if (request.signal ?? options.signal case final callerSignal?) {
+      forwardCancel(callerSignal, requestCancelToken);
     }
 
     final pauseController = options.context.get<StreamPauseController>();
