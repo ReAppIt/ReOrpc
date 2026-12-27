@@ -1,42 +1,23 @@
 # re_orpc_example
 
-End-to-end example showing how `re_orpc` and `re_orpc_generator` call a real
-oRPC 2 server (the repository's `conformance/` server) through a generated
-typed `Api`.
+Calls a real oRPC 2 server, the repository's
+[conformance server](https://github.com/ReAppIt/ReOrpc/tree/main/conformance),
+through a client that `re_orpc_generator` wrote.
 
-## Run the tour
-
-Start the conformance server from `conformance/`:
+Start the server from the repository root. It prints its port:
 
 ```sh
-cd ../../../conformance
-node server.ts
+pnpm install
+node conformance/server.ts
 ```
 
-It prints `{"port": <port>}` on stdout. Pass that origin to `bin/main.dart`
-from this directory:
+Then run the example from this directory:
 
 ```sh
 dart run bin/main.dart http://127.0.0.1:<port>
 ```
 
-## Regenerate the spec and client
+`dart test` starts a server of its own.
 
-`orpc/spec.json` is a copy of `conformance/spec.json`. From `conformance/`:
-
-```sh
-node spec.ts > spec.json
-cp spec.json ../packages/re_orpc/example/orpc/spec.json
-```
-
-Then from this directory:
-
-```sh
-dart run build_runner build
-```
-
-## Tests
-
-```sh
-dart test
-```
+`orpc/spec.json` is a copy of `conformance/spec.json`. To change it, follow
+[Adding a case](https://github.com/ReAppIt/ReOrpc/blob/main/conformance/README.md#adding-a-case).

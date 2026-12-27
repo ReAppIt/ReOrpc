@@ -1,48 +1,46 @@
 # re_orpc
 
 > [!NOTE]
-> **AI-written, human-reviewed.** Every line of this package was written by AI
-> as a port of the official
+> **AI-written, human-reviewed.** AI wrote every line of this package as a port
+> of the official
 > [`oRPC`](https://github.com/middleapi/orpc/tree/v2.0.0-beta.55) 2 client
 > (`2.0.0-beta.55`) and
 > [`@standard-server/*`](https://github.com/middleapi/standard-server/tree/v0.16.0)
-> (`0.16.0`), and reviewed by a human. It is not affiliated with oRPC.
+> (`0.16.0`), and a human reviewed it. It is not affiliated with oRPC.
 
 A pure-Dart client for [oRPC](https://orpc.dev) 2 over
-[`dio`](https://pub.dev/packages/dio) 5: typed procedure calls and errors,
-native wire types, server event streams, interceptors, retry and timeout
-plugins, and live queries. It works in Flutter and plain Dart with no native
-bridge.
+[`dio`](https://pub.dev/packages/dio) 5, for Flutter and plain Dart. It has typed
+calls and errors, native types, event streams, interceptors, retry and timeout
+plugins, and live queries.
 
-| JavaScript (`@orpc/client`) | Dart (`re_orpc`) |
-|---|---|
-| `fetch` | `dio` 5 (`RPCLink`, `DioLinkTransport`) |
-| `AbortSignal` | `CancelToken` (re-exported from `dio`) |
-| `AsyncIteratorObject` | `ORPCStream<TYield, TReturn>` |
-| `Date`, `bigint`, `URL`, `Set`, `Map` | `DateTime`, `BigInt`, `Uri`, `Set`, `RPCMap` |
-| `createORPCClient` proxy | [`re_orpc_generator`](https://pub.dev/packages/re_orpc_generator) (`Api`) |
-
-`re_orpc` speaks the wire protocol of oRPC `2.0.0-beta.55`
-(`@standard-server/*` `0.16.0`). It is not compatible with oRPC 1.
+It speaks the wire protocol of oRPC `2.0.0-beta.55` and does not work with
+oRPC 1. It runs on Android, iOS, Linux, macOS and Windows, not on the web.
 
 ## Installation
 
+The packages are not on pub.dev yet, so install them from GitHub. The
+[generator](https://github.com/ReAppIt/ReOrpc/tree/main/packages/re_orpc_generator)
+turns your router into a typed Dart `Api`:
+
 ```bash
-dart pub add re_orpc dev:re_orpc_generator dev:build_runner
+dart pub add \
+  're_orpc:{"git":{"url":"https://github.com/ReAppIt/ReOrpc.git","path":"packages/re_orpc"}}' \
+  'dev:re_orpc_generator:{"git":{"url":"https://github.com/ReAppIt/ReOrpc.git","path":"packages/re_orpc_generator"}}' \
+  dev:build_runner
 ```
 
-In a Flutter app, run `flutter pub add` with the same package names.
+In a Flutter app, use `flutter pub add` with the same arguments.
 
 ## Backend setup
 
-`re_orpc_generator` reads the OpenAPI document written by oRPC's
-`OpenAPIGenerator` (see the
-[oRPC OpenAPI specification docs](https://orpc.dev/docs/openapi/specification);
-leave the OpenAPI version at oRPC's default, 3.2). oRPC ships no CLI command to
-write the file, so run a small script in your backend (Node 24 executes `.ts`
-files directly with `node spec.ts`):
+The generator reads the OpenAPI document that oRPC's
+[`OpenAPIGenerator`](https://orpc.dev/docs/openapi/specification) writes. Leave
+its OpenAPI version at the default, 3.2. oRPC has no command that writes the
+file, so add a small script to your backend and run it with `node spec.ts`
+(Node 24 or later):
 
 ```ts
+// spec.ts
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -56,62 +54,47 @@ const spec = await generator.generate(router, {
   source: { file: fileURLToPath(new URL('./router.ts', import.meta.url)), export: 'router' },
 })
 
-await writeFile('orpc/spec.json', `${JSON.stringify(spec, null, 2)}\n`)
+await writeFile('spec.json', `${JSON.stringify(spec, null, 2)}\n`)
 ```
 
-- `@orpc/experimental-openapi-inference` reads the types TypeScript infers from
-  the router's source file (`source.file`, `source.export`), so a procedure
-  needs no `.output()` to produce a typed Dart result. It brings its own
-  `typescript`; oRPC calls it experimental.
-- The plain generator works too: import `OpenAPIGenerator` from `@orpc/openapi`
-  with the same constructor and call `await generator.generate(router)` without
-  `source`. A procedure without `.output()` then has an untyped `Future<Object?>`
-  result in Dart.
-- `@orpc/zod` converts Zod schemas. Keep all `@orpc/*` packages on one version.
-- Commit the generated file in your Dart or Flutter app at `orpc/spec.json`,
-  list it under `sources` in `build.yaml`, annotate a library with
-  `@ORPCApi('orpc/spec.json')`, and run `dart run build_runner build` to
-  generate `api.g.dart`.
+- `@orpc/experimental-openapi-inference` reads the types TypeScript infers, so a
+  procedure gets a typed Dart result without `.output()`. oRPC calls it
+  experimental.
+- To use the stable generator, import `OpenAPIGenerator` from `@orpc/openapi` and
+  leave out `source`. A procedure without `.output()` then returns
+  `Future<Object?>`.
+- Keep all `@orpc/*` packages on one 2.x version. oRPC 2 is still a beta on npm,
+  so name the version when you install: a plain `npm install` gets oRPC 1.
+
+Commit the file in your Dart package as `orpc/spec.json`, then follow the
+[generator README](https://github.com/ReAppIt/ReOrpc/blob/main/packages/re_orpc_generator/README.md)
+to generate `api.g.dart`. The [example](example) is a complete generated client.
 
 ### Router rules
 
-Because `re_orpc_generator` reads oRPC's plain OpenAPI document, keep these
-rules in mind when defining procedures:
-
-- **Default route:** a procedure is generated when it stays on its default
-  route: `POST`, no path, query, or header parameters, `200` as its only success
-  status, and no response headers. A procedure given a custom route for the
-  OpenAPI handler (`openapi()` metadata with a method, a path, an
-  `operationId`, another success status, or a `detailed` input or output
-  structure with parameters or headers) is skipped with a build warning naming
-  it; the rest of the client is still generated. A router prefix is fine.
-- **No input or untyped input:** a procedure without input and one whose input
-  takes any value (`z.any()`, `z.unknown()`) both emit no request body. Both
-  generate a named, untyped `input` defaulting to `undefined`:
-  `api.values.ping()` or `api.values.echo(input: value)`.
-- **Untyped or empty output:** a result with no schema in the document (a
-  handler returning nothing, `any`, or `unknown`, or the output schemas
-  `z.void()`, `z.undefined()`, `z.any()`, `z.unknown()`) generates
-  `Future<Object?>`. An output schema of only `null` generates `Future<void>`.
-- **Optional output:** `.output(X.optional())` is written as plain `X` in the
-  document, so when such a procedure returns nothing the Dart call throws a
-  `FormatException` naming the procedure. Use `.output(X.nullable())`, or omit
-  `.output()` and return `X | undefined` with
-  `@orpc/experimental-openapi-inference`; both generate `Future<X?>`.
-- **Undetectable routes:** two cases cannot be detected from the document and
-  silently produce wrong types: a `detailed` input or output structure that
-  only has a `body`, and a custom `operationId` that equals a custom path.
-
-See the [`re_orpc_generator` README](https://pub.dev/packages/re_orpc_generator)
-for `build.yaml`, `@ORPCApi` options, and the full schema mapping, and
-[example](example) for a complete generated client tested against a real oRPC 2
-server.
+- **Keep the default route.** The generator reads only `POST` procedures without
+  path, query or header parameters, with `200` as the only success status and no
+  response headers. It skips a procedure that `openapi()` metadata moves off that
+  route, with a build warning. A router prefix is fine.
+- **Two custom routes go unnoticed** and give wrong types: a `detailed` input or
+  output structure that has only a `body`, and a custom `operationId` that equals
+  a custom path.
+- **Input:** a procedure without input, or with `z.any()` or `z.unknown()`, takes
+  a named, untyped `input`: `api.values.ping()` or
+  `api.values.echo(input: value)`.
+- **Empty output:** a handler that returns nothing, `any` or `unknown`, and the
+  output schemas `z.void()`, `z.undefined()`, `z.any()` and `z.unknown()`, give
+  `Future<Object?>`. `z.null()` gives `Future<void>`.
+- **Optional output:** avoid `.output(X.optional())`. The document shows it as
+  plain `X`, so an empty result throws a `FormatException` in Dart. Use
+  `.output(X.nullable())`, or let the inference generator read a handler that
+  returns `X | undefined`. Both give `Future<X?>`.
 
 ## Usage
 
-The samples below use the generated `Api` from [example](example).
+The samples use the generated `Api` of the [example](example).
 
-### Typed calls
+### Calls
 
 ```dart
 import 'package:re_orpc/re_orpc.dart';
@@ -125,15 +108,14 @@ final profile = await api.schemas.profile(
 );
 print('${profile.name} (${profile.role})');
 
-// Close the internal Dio client when the link is no longer needed.
+// When you no longer need the link:
 link.close();
 ```
 
-If a response does not match the generated schema, the call throws a
-`FormatException` prefixed with the dotted procedure path (for example
-`schemas.profile: ...`), never a `TypeError`.
+A response that does not match the generated schema throws a `FormatException`
+that names the procedure.
 
-Without code generation, call procedures directly with `ORPCClient`:
+Without generated code, call procedures by path:
 
 ```dart
 final client = ORPCClient(link);
@@ -142,10 +124,13 @@ final raw = await client.child('schemas').child('profile').call({
 });
 ```
 
-### Typed errors
+To choose a link for each call, pass
+`DynamicLink((options, path, input) => ...)` instead of an `RPCLink`.
 
-Every procedure with defined errors gets a `<Procedure>Error` extension type
-over `ORPCError`:
+### Errors
+
+A procedure with defined errors gets a typed `<Procedure>Error` view of
+`ORPCError`:
 
 ```dart
 try {
@@ -161,12 +146,10 @@ try {
 }
 ```
 
-`isNotFound` and `notFoundData` check `error.defined` first, so an undefined
-`ORPCError` that happens to share the code `'NOT_FOUND'` returns `false` and
-`null`.
+`isNotFound` is true only for the error the procedure defines, not for another
+`ORPCError` with the same code.
 
-`safe` catches any failure and returns a record that separates defined errors
-from everything else:
+`safe` returns the failure instead of throwing it:
 
 ```dart
 final result = await safe(
@@ -178,21 +161,32 @@ final result = await safe(
 if (result.isSuccess) {
   print(result.data!.ok);
 } else if (result.definedError case final error?) {
-  final defined = ErrorsDefinedError(error);
-  print(defined.notFoundData?.id);
+  print(ErrorsDefinedError(error).notFoundData?.id);
 } else {
   print('unexpected failure: ${result.error}');
 }
 ```
 
-Unfollowed 3xx responses, HTML pages from proxies or captive portals, and
-invalid wire envelopes throw `MalformedResponseError` (a subclass of
-`ResponseError`), never a decoded result. A failed connection, including one
-lost while the response is read, throws a `DioException`.
+Other failures:
+
+| Thrown | When |
+|---|---|
+| `MalformedResponseError` | The response is not from oRPC, such as a redirect or the HTML page of a proxy or captive portal. |
+| `DioException` | The connection failed or was lost, or the call was cancelled. |
+| `EventStreamDecoderError` | An event stream ended without its closing event. |
+| `TimeoutError` | `TimeoutLinkPlugin` stopped the call. |
 
 ### Native types
 
-`RPCJsonSerializer` preserves oRPC's native wire types across JSON:
+| JavaScript | Dart |
+|---|---|
+| `Date` | `DateTime`, sent and received in UTC with milliseconds. An invalid `Date` arrives as `null`. |
+| `bigint` | `BigInt`. An `int` outside ±(2^53 − 1) throws an `ArgumentError`; send a `BigInt`. |
+| `URL`, `Set` | `Uri`, `Set` |
+| `NaN`, `Infinity` | `double.nan`, `double.infinity` |
+| object | `Map<String, Object?>`. Other key types throw an `ArgumentError`. |
+| `Map` | `RPCMap<K, V>`. Generated inputs wrap a plain `Map` for you. |
+| `undefined` | `undefined` when sending. It arrives as `null`. |
 
 ```dart
 final natives = await api.values.natives(
@@ -204,41 +198,30 @@ final natives = await api.values.natives(
   ),
 );
 print('${natives.count} ${natives.url} ${natives.nan.isNaN}');
-```
 
-- `DateTime` is sent in UTC truncated to milliseconds and returns as UTC
-  `DateTime`. An invalid JavaScript `Date` arrives as `null`.
-- `BigInt` maps to JavaScript `bigint`. Sending a Dart `int` outside
-  ±(2^53 − 1) throws `ArgumentError`; use `BigInt` instead.
-- `Set` preserves iteration order; `Uri` maps to JavaScript `URL`; `double.nan`
-  and `double.infinity` / `double.negativeInfinity` round-trip.
-- Plain Dart `Map<String, Object?>` is a JavaScript object (non-`String` keys
-  throw `ArgumentError`). `RPCMap<K, V>` is a JavaScript `Map`. Generated
-  inputs wrap `x-native-type: "map"` fields in `RPCMap` automatically; pass
-  `RPCMap` directly in untyped calls.
-- `undefined` (from `package:re_orpc/re_orpc.dart`) represents JavaScript
-  `undefined` on output: omitted procedure input, or an object property to omit
-  when serializing. Incoming `undefined` arrives as `null`.
-
-```dart
-final echoedMap = await api.values.echo(
+// Untyped calls: wrap a JavaScript Map yourself, and omit a property with undefined.
+await api.values.echo(
   input: RPCMap<Object?, Object?>({
     BigInt.two: Uri.parse('https://example.com'),
   }),
 );
-final echoedObj = await api.values.echo(
+await api.values.echo(
   input: <String, Object?>{'kept': null, 'omitted': undefined},
 );
 ```
 
-On generated objects, fields that are both optional and nullable have type
-`({T? value})?`: `null` means the key was absent, while `(value: null)` means
-the server sent an explicit `null`.
+A generated field that is both optional and nullable has the type
+`({T? value})?`: `null` means the key was absent, `(value: null)` means the
+server sent `null`.
+
+If your server registers custom serializer handlers, pass the same ones as
+`serializer: RPCSerializer(handlers: {...})` on `RPCLink`.
 
 ### Event streams
 
-Streaming procedures return an `ORPCStream<TYield, TReturn>`. The HTTP request
-opens when you listen, not when you call the method:
+A streaming procedure returns an `ORPCStream<TYield, TReturn>`, a
+single-subscription `Stream`. The request opens when you listen, and cancelling
+the subscription closes it.
 
 ```dart
 final ticks = api.streams.ticks(
@@ -252,34 +235,24 @@ await for (final event in ticks) {
 }
 final summary = await ticks.returnValue;
 print('total: ${summary.total}');
-```
 
-- `ORPCStream` is single-subscription. Breaking out of `await for` or calling
-  `sub.cancel()` closes the underlying HTTP connection.
-- `returnValue` completes with the `event: close` payload. If the stream is
-  cancelled or errors, `returnValue` fails (with `StateError` on cancel, or
-  the stream's error); unhandled errors on `returnValue` are suppressed if you
-  never await it.
-- `getEventMeta` reads `id`, `retry`, and `comments` attached via `Expando`.
-  Dart primitives (`String`, `num`, `bool`) and records cannot carry metadata,
-  so `getEventMeta` returns `null` for them.
-- Pass `ClientOptions(lastEventId: lastId)` to send `last-event-id` and resume:
-
-```dart
+// Resume after the last event you received.
 final resumed = api.streams.ticks(
   input: StreamsTicksInput(count: 2),
   options: ClientOptions(lastEventId: lastId),
 );
 ```
 
-A stream that ends without `event: close` or `event: error` fails with
-`EventStreamDecoderError`, and one whose connection is lost fails with a
-`DioException`. `RetryLinkPlugin` can reopen both.
+- `returnValue` completes with what the server's handler returns. It fails if the
+  stream fails or you cancel it, silently if you never await it.
+- `getEventMeta` reads an event's `id`, `retry` and `comments`. It returns `null`
+  for a `String`, `num`, `bool` or record, which cannot carry metadata.
+- [`RetryLinkPlugin`](#plugins) reopens a broken stream.
 
 ### Headers and authentication
 
-Pass a `headers` callback to `RPCLink`. It runs before every call (and every
-retry) and may return synchronously or asynchronously:
+The `headers` callback runs before every call and again on each
+`RetryLinkPlugin` retry:
 
 ```dart
 final authLink = RPCLink(
@@ -293,7 +266,7 @@ final authLink = RPCLink(
 
 ### GET requests
 
-Supply a `method` callback on `RPCLink` to send chosen procedures over `GET`:
+The `method` callback picks the HTTP method of each call:
 
 ```dart
 final getLink = RPCLink(
@@ -303,15 +276,11 @@ final getLink = RPCLink(
 );
 ```
 
-The server procedure must explicitly allow `GET` (otherwise oRPC responds with
-404). When the `?data=<json>` URL exceeds `maxUrlLength` (default `2083`), the
-link falls back to `fallbackMethod` (default `'POST'`; `'GET'` is rejected as
-`fallbackMethod`).
+The server must allow `GET` for the procedure, or it answers 404. A URL longer
+than `maxUrlLength` (default 2083) is sent with `fallbackMethod` (default
+`'POST'`) instead.
 
 ### Cancellation
-
-Pass a `CancelToken` in `ClientOptions.signal` (`CancelToken` is re-exported by
-`package:re_orpc/re_orpc.dart`):
 
 ```dart
 final token = CancelToken();
@@ -323,64 +292,48 @@ final call = api.retry.slow(
 token.cancel('user left screen');
 ```
 
-Cancelling aborts an in-flight call (throwing a `DioException` with
-`DioExceptionType.cancel`), aborts a retry wait, or closes an open `ORPCStream`
-connection.
+The call throws a `DioException` of type `DioExceptionType.cancel`. A token also
+stops a retry wait and closes an open stream.
 
 ### Timeouts
 
-Pass your own `Dio` to configure connection, send, and receive timeouts for
-normal calls:
+Set timeouts on your own `Dio`:
 
 ```dart
 import 'package:dio/dio.dart';
 
-final dio = Dio(
-  BaseOptions(
-    connectTimeout: const Duration(seconds: 10),
-    receiveTimeout: const Duration(seconds: 30),
-  ),
-);
 final link = RPCLink(
   origin: 'https://api.example.com',
   url: '/rpc',
-  dio: dio,
+  dio: Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 30),
+    ),
+  ),
   eventStreamIdleTimeout: const Duration(seconds: 45),
 );
 ```
 
-Normal calls keep the timeouts of the `Dio` passed to `RPCLink`; an
-`ORPCStream` turns Dio's `receiveTimeout` off and enforces
-`eventStreamIdleTimeout` (default 45 s) instead, because Dio's receive timer
-keeps running while a stream listener is paused whereas
-`eventStreamIdleTimeout` pauses with the listener and resets on every byte
-received (including keep-alive comments). Pass `eventStreamIdleTimeout: null`
-for a server that does not send keep-alive comments. When you supply `dio`,
-`link.close()` leaves it open so you control its lifecycle.
+- Event streams ignore `receiveTimeout`. They use `eventStreamIdleTimeout`, the
+  longest silence allowed (default 45 seconds). Every byte resets it, keep-alive
+  comments included. Pass `null` if your server sends no keep-alive comments.
+- `link.close()` leaves a `Dio` you passed open.
+- To limit a whole call, retries included, use
+  [`TimeoutLinkPlugin`](#plugins).
 
 ### Interceptors
 
-Interceptors attach at three levels, each with its own typed alias (raw
-`Interceptor` is hidden from the barrel because `dio` exports a class of the
-same name):
-
-- `ORPCClientInterceptor` on `Api(link, interceptors: [...])` or `ORPCClient`
-- `StandardLinkInterceptor` on `RPCLink(interceptors: [...])` (wraps encode,
-  transport, and decode)
-- `StandardLinkTransportInterceptor` on `RPCLink(transportInterceptors: [...])`
-  (runs after encoding, around `transport.send`, before decoding)
-
-Each interceptor takes `(options, next)`. Call `next()` to forward unchanged,
-or `next(options.copyWith(...))` to replace options. Helper factories `onStart`,
-`onSuccess`, `onError`, `onFinish`, and `onAsyncIteratorObjectError` build
-single-purpose interceptors:
+An interceptor takes `(options, next)`. Call `next()` to go on, or
+`next(options.copyWith(...))` to change the options first. `onStart`,
+`onSuccess`, `onError`, `onFinish` and `onAsyncIteratorObjectError` build
+single-purpose ones:
 
 ```dart
 final loggedLink = RPCLink(
   origin: 'https://api.example.com',
   url: '/rpc',
   interceptors: [
-    onStart((options) => print('-> ${options.path.join('.')}')),
     onError((error, options) => print('!! ${options.path.join('.')}: $error')),
     (options, next) async {
       final started = DateTime.now();
@@ -392,35 +345,39 @@ final loggedLink = RPCLink(
 );
 ```
 
-### Plugins
+| Where | Type | Wraps |
+|---|---|---|
+| `Api(link, interceptors: [...])`, `ORPCClient` | `ORPCClientInterceptor` | The whole call |
+| `RPCLink(interceptors: [...])` | `StandardLinkInterceptor` | Encoding, the request and decoding |
+| `RPCLink(transportInterceptors: [...])` | `StandardLinkTransportInterceptor` | The HTTP request only |
 
-Attach link plugins through `RPCLink(plugins: [...])`:
+### Plugins
 
 ```dart
 final resilientLink = RPCLink(
   origin: 'https://api.example.com',
   url: '/rpc',
   plugins: [
-    const RetryLinkPlugin(
-      defaults: RetryContext(retry: 2),
-    ),
+    const RetryLinkPlugin(defaults: RetryContext(retry: 2)),
     const RetryAfterLinkPlugin(),
     const TimeoutLinkPlugin(timeout: Duration(seconds: 15)),
   ],
 );
 ```
 
-- **`RetryLinkPlugin({RetryContext defaults})`**: retries failed calls and
-  reopens broken event streams with the last received `lastEventId`.
-  - Defaults: `retry: 0` (disabled unless set in `defaults` or per call),
-    `retryDelay`: the server's latest SSE `retry:` delay or `2 s`,
-    `shouldRetry`: `isRetryableError` (retries everything except 4xx responses
-    other than `408` and `429`).
-  - Dynamic callbacks `resolveRetry`, `resolveRetryDelay`, and
-    `resolveShouldRetry` can be passed instead of the static fields (not both).
-    Set `retry: double.infinity` for unlimited retries; `onRetry` runs before
-    each retry and may return a `void Function(bool isSuccess)` cleanup hook.
-  - Override per call through `ClientContext`:
+**`RetryLinkPlugin`** retries failed calls and reopens broken event streams from
+the last event. `defaults` takes a `RetryContext`:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `retry` | `0` | Retries after the first attempt. `double.infinity` never stops. |
+| `retryDelay` | the stream's last `retry:` value, or 2 seconds | Wait before each retry. |
+| `shouldRetry` | `isRetryableError` | Retries everything except 4xx responses other than 408 and 429. |
+| `onRetry` | none | Runs before each retry. It may return a callback that gets whether the retry succeeded. |
+
+To compute a value, use `resolveRetry`, `resolveRetryDelay` or
+`resolveShouldRetry` instead of the plain field. To override the defaults for one
+call, pass a `RetryContext` in its `ClientContext`:
 
 ```dart
 final result = await api.retry.failThenSucceed(
@@ -437,38 +394,31 @@ final result = await api.retry.failThenSucceed(
 );
 ```
 
-- **`RetryAfterLinkPlugin`**: transport-level plugin that honours the server's
-  `retry-after` header (delay-seconds or HTTP-date).
-  - Defaults: retries HTTP `429` and `503` (`shouldRetry` /
-    `resolveShouldRetry`), up to `maxAttempts: 3` total attempts
-    (`resolveMaxAttempts`), within `timeout: Duration(minutes: 5)` elapsed time
-    (`resolveTimeout`).
-- **`TimeoutLinkPlugin({Duration? timeout, TimeoutResolver? resolveTimeout})`**:
-  aborts calls exceeding the duration with `TimeoutError` (`null` disables it).
-  It declares `after: ['~retry']`, so its interceptor wraps `RetryLinkPlugin`
-  and bounds the whole call across retries until it returns (it does not bound
-  events after a stream opens).
+**`RetryAfterLinkPlugin`** waits as long as the server's `retry-after` header says
+and sends the request again. It handles 429 and 503, up to `maxAttempts` (3,
+the first one included) within `timeout` (5 minutes).
+
+**`TimeoutLinkPlugin`** throws a `TimeoutError` when a call, with all its retries,
+takes longer than `timeout`. It does not limit an event stream that has opened.
 
 ### Live queries
 
-oRPC does not push query results, so the server streams invalidated namespace
-names and `LiveQueries` refetches matching watchers:
+`LiveQueries` refetches a query when the server says its data changed. Your
+server provides a stream of the changed namespaces:
 
 ```dart
 final live = LiveQueries(
   changes: () => api.live.changes().map((event) => event.namespaces),
 );
 
-final counterStream = live.watch(
-  ['widgets'],
-  () => api.live.getCounter(LiveGetCounterInput(name: 'widgets')),
-);
+final sub = live
+    .watch(
+      ['widgets'],
+      () => api.live.getCounter(LiveGetCounterInput(name: 'widgets')),
+    )
+    .listen((counter) => print('${counter.name}: ${counter.value}'));
 
-final sub = counterStream.listen((counter) {
-  print('${counter.name}: ${counter.value}');
-});
-
-// App moved to background / foreground:
+// When the app goes to the background, and when it returns:
 live.pause();
 live.resume();
 
@@ -476,45 +426,39 @@ await sub.cancel();
 await live.close();
 ```
 
-- `watch` returns a single-subscription stream, fetches on listen, refetches
-  when any of its namespaces (or `allNamespaces`, default `'*'`) changes, and
-  emits only when the result differs from the last one
-  (`DeepCollectionEquality`).
-- One fetch runs at a time per watcher; changes arriving mid-fetch queue one
-  follow-up fetch so the last emitted value is never older than the last change.
-- One shared `changes` stream opens with the first watcher, closes with the
-  last, and reconnects after failure with a growing, capped delay (customize
-  with `reconnectDelay:`).
-- Have the server yield once immediately after subscribing. The first event on
-  every connection refetches all watchers regardless of its namespaces, which
-  covers changes missed before the subscription or while reconnecting. Without
-  that event, nothing refetches after a reconnect until the next change.
-- A failed fetch emits an error event and does not end the stream.
-- `pause()` closes the changes stream and abandons any fetch in flight;
-  `resume()` reopens it and refetches every watcher at once, even if an
-  abandoned fetch still hangs. A watcher whose own subscription is paused
-  fetches nothing until it resumes, then at most once.
+- A watcher fetches when you listen and when one of its namespaces, or `'*'`
+  (`allNamespaces`), changes. It emits only a result that differs from the last.
+- A watcher runs one fetch at a time. Changes during a fetch queue one more.
+- A failed fetch emits an error and does not end the stream.
+- All watchers share one `changes` stream. After a failure it reconnects in 1
+  second, doubling up to 30 (`reconnectDelay`).
+- **Have the server yield one event right after subscribing.** The first event of
+  each connection refetches every watcher, which covers changes missed while
+  disconnected.
+- `pause()` closes the `changes` stream and drops running fetches. `resume()`
+  reopens it and refetches every watcher.
 
-## Not in 0.1
+## Not supported yet
 
-- Files and binary bodies (`Blob`, `File`, `FormData`, `Uint8List` payloads)
+- Files and binary bodies (`Blob`, `File`, `FormData`, `Uint8List`)
 - Streams sent by the client
-- WebSocket and MessagePort links
-- Batch, dedupe, compression, cookie jar, and tracing plugins
-- OpenAPI link and server-side code
+- WebSocket and MessagePort links, and the OpenAPI link
+- Batch, dedupe, compression, cookie and tracing plugins
 - Dart web
 
-## Differences from the JavaScript client
+## Coming from the JavaScript client
 
-The client keeps oRPC 2's wire format and link architecture with idiomatic Dart
-types: `CancelToken` replaces `AbortSignal`, times are `Duration`s,
-`ClientContext` is a typed value list read by type, static fields plus
-`resolve…` callbacks replace value-or-function unions, `ORPCClient` and the
-generated `Api` replace the JS `Proxy`, `ORPCStream` wraps pull iterators as a
-Dart `Stream` with `returnValue`, `Expando` replaces the `EventMeta` proxy, and
-`RPCMap` / `undefined` / `({T? value})?` bridge JavaScript's `Map` and
-`undefined`. [PORTING.md](PORTING.md) maps every file to its upstream source
-and lists every difference.
+| JavaScript (`@orpc/client`) | Dart |
+|---|---|
+| `fetch` | `dio` 5 |
+| `AbortSignal` | `CancelToken`, exported by this package |
+| `AsyncIteratorObject` | `ORPCStream` |
+| `createORPCClient` | the generated `Api`, or `ORPCClient` |
+| times in milliseconds | `Duration` |
+| an option that is a value or a function | a field and its `resolve…` callback |
+
+[PORTING.md](PORTING.md) maps every file to its upstream source and lists every
+difference.
 
 ## License
 
