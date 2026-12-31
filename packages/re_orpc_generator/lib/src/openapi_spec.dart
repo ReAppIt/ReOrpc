@@ -644,7 +644,9 @@ final class _SpecParser {
         for (final MapEntry(key: mediaType, value: media) in content.entries) {
           if (isSuccess && mediaType == 'text/event-stream') {
             if (media is Map<String, Object?> &&
-                _containsFileSchema(media['schema'])) {
+                _eventPayloads(media['itemSchema']).values.any(
+                  (payload) => _containsFileSchema(payload.schema),
+                )) {
               return 'file or binary stream payload is not supported.';
             }
             continue;
@@ -781,8 +783,8 @@ final class _SpecParser {
       }
       return _parseStreamOutput(
         operationId,
-        streamMedia['schema'],
-        'responses.200.content.text/event-stream.schema',
+        streamMedia['itemSchema'],
+        'responses.200.content.text/event-stream.itemSchema',
       );
     }
 
@@ -818,53 +820,27 @@ final class _SpecParser {
   ) {
     if (rawSchema is! Map<String, Object?>) {
       throw FormatException(
-        '$operationId at $path: Expected event-stream schema object.',
+        '$operationId at $path: Expected an event schema object, which oRPC '
+        'writes since 2.0.1.',
       );
     }
-    final variants = rawSchema['oneOf'] ?? rawSchema['anyOf'];
-    if (variants is! List<Object?>) {
+    final payloads = _eventPayloads(rawSchema);
+    final message = payloads['message'];
+    if (message == null) {
       throw FormatException(
-        '$operationId at $path: Expected `oneOf` on event-stream schema.',
+        '$operationId at $path: Expected a `message` variant in `oneOf`.',
       );
     }
 
-    Map<String, Object?>? messageBranch;
-    Map<String, Object?>? closeBranch;
+    final eventSchema = _parseSchema(
+      message.schema,
+      procedure: operationId,
+      path: 'output.event',
+    );
+    final eventOptional = message.optional;
 
-    for (final variant in variants) {
-      final resolved = _derefShallow(variant);
-      if (resolved is! Map<String, Object?>) continue;
-      final props = resolved['properties'];
-      if (props is! Map<String, Object?>) continue;
-      final eventProp = props['event'];
-      if (eventProp is! Map<String, Object?>) continue;
-      final eventName = eventProp['const'];
-      if (eventName == 'message') {
-        messageBranch = resolved;
-      } else if (eventName == 'close') {
-        closeBranch = resolved;
-      }
-    }
-
-    if (messageBranch == null) {
-      throw FormatException(
-        '$operationId at $path: Event-stream schema is missing a `message` '
-        'variant.',
-      );
-    }
-
-    final messageProps = messageBranch['properties']! as Map<String, Object?>;
-    final messageRequired = _requiredSet(messageBranch['required']);
-    final eventSchema = messageProps.containsKey('data')
-        ? _parseSchema(
-            messageProps['data'],
-            procedure: operationId,
-            path: 'output.event',
-          )
-        : const AnySchema();
-    final eventOptional = !messageRequired.contains('data');
-
-    if (closeBranch == null) {
+    final close = payloads['close'];
+    if (close == null) {
       return StreamOutputSpec(
         event: eventSchema,
         eventOptional: eventOptional,
@@ -874,11 +850,7 @@ final class _SpecParser {
       );
     }
 
-    final closeProps = closeBranch['properties']! as Map<String, Object?>;
-    final closeRequired = _requiredSet(closeBranch['required']);
-    final rawReturnData = closeProps['data'];
-    if (closeProps.containsKey('data') &&
-        _isNeverSchema(_deref(rawReturnData))) {
+    if (_isNeverSchema(_deref(close.schema))) {
       return StreamOutputSpec(
         event: eventSchema,
         eventOptional: eventOptional,
@@ -888,13 +860,11 @@ final class _SpecParser {
       );
     }
 
-    final returnSchema = closeProps.containsKey('data')
-        ? _parseSchema(
-            rawReturnData,
-            procedure: operationId,
-            path: 'output.return',
-          )
-        : const AnySchema();
+    final returnSchema = _parseSchema(
+      close.schema,
+      procedure: operationId,
+      path: 'output.return',
+    );
     if (_isNullOnlySchema(returnSchema)) {
       return StreamOutputSpec(
         event: eventSchema,
@@ -908,9 +878,36 @@ final class _SpecParser {
       event: eventSchema,
       eventOptional: eventOptional,
       returnSchema: returnSchema,
-      returnOptional: !closeRequired.contains('data'),
+      returnOptional: close.optional,
       returnVoid: false,
     );
+  }
+
+  /// The payload schema of each event in an event stream's `itemSchema`, by
+  /// event name. `data` is a JSON string, described by its `contentSchema`.
+  Map<String, ({Object? schema, bool optional})> _eventPayloads(
+    Object? itemSchema,
+  ) {
+    final payloads = <String, ({Object? schema, bool optional})>{};
+    for (final variant in _flattenRawUnion(itemSchema)) {
+      final resolved = _derefShallow(variant);
+      if (resolved is! Map<String, Object?>) continue;
+      final props = resolved['properties'];
+      if (props is! Map<String, Object?>) continue;
+      final event = props['event'];
+      if (event is! Map<String, Object?>) continue;
+      final name = event['const'];
+      if (name is! String) continue;
+      payloads[name] = (
+        schema: switch (props['data']) {
+          null => true,
+          {'contentSchema': final Object? schema} => schema,
+          _ => null,
+        },
+        optional: !_requiredSet(resolved['required']).contains('data'),
+      );
+    }
+    return payloads;
   }
 
   static bool _isNeverSchema(Object? raw) {

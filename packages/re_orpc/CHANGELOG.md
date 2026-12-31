@@ -1,7 +1,7 @@
 ## 0.1.0
 
-- Initial release: pure-Dart port of the official oRPC `2.0.0-beta.55` client
-  and `@standard-server/*` `0.16.0` over Dio 5.
+- Initial release: pure-Dart port of the official oRPC `2.0.1` client
+  and `@standard-server/*` `0.17.0` over Dio 5.
   - `RPCLink`, `ORPCClient`, `DynamicLink`, `StandardLink`, `RPCLinkCodec`,
     and `DioLinkTransport`.
   - Wire serialization (`RPCSerializer`, `RPCJsonSerializer`) for `DateTime`,

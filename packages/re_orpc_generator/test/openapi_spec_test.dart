@@ -39,6 +39,36 @@ Map<String, Object?> _jsonResp(Object? schema) => {
   },
 };
 
+Map<String, Object?> _jsonString(Object? schema) => {
+  'type': 'string',
+  'contentMediaType': 'application/json',
+  'contentSchema': schema,
+};
+
+/// An event stream with one event per entry; a `null` value has no `data`.
+Map<String, Object?> _streamResp(Map<String, Object?> dataByEvent) => {
+  '200': {
+    'description': 'OK',
+    'content': {
+      'text/event-stream': {
+        'itemSchema': {
+          'oneOf': [
+            for (final MapEntry(key: event, value: data) in dataByEvent.entries)
+              {
+                'type': 'object',
+                'properties': {
+                  'event': {'const': event},
+                  'data': ?data,
+                },
+                'required': ['event', if (data != null) 'data'],
+              },
+          ],
+        },
+      },
+    },
+  },
+};
+
 void main() {
   group('parseOpenApiSpec', () {
     test('parses sample_spec.json without warnings', () {
@@ -461,35 +491,10 @@ void main() {
           '/ops/nullStream': {
             'post': _op(
               'ops.nullStream',
-              responses: {
-                '200': {
-                  'description': 'OK',
-                  'content': {
-                    'text/event-stream': {
-                      'schema': {
-                        'oneOf': [
-                          {
-                            'type': 'object',
-                            'properties': {
-                              'event': {'const': 'message'},
-                              'data': {'type': 'string'},
-                            },
-                            'required': ['event', 'data'],
-                          },
-                          {
-                            'type': 'object',
-                            'properties': {
-                              'event': {'const': 'close'},
-                              'data': {'type': 'null'},
-                            },
-                            'required': ['event', 'data'],
-                          },
-                        ],
-                      },
-                    },
-                  },
-                },
-              },
+              responses: _streamResp({
+                'message': _jsonString({'type': 'string'}),
+                'close': _jsonString({'type': 'null'}),
+              }),
             ),
           },
         }),
@@ -503,6 +508,107 @@ void main() {
       expect(
         byId['ops.nullStream']!.output,
         isA<StreamOutputSpec>().having((s) => s.returnVoid, 'returnVoid', true),
+      );
+    });
+
+    test('reads stream payloads from the contentSchema of data', () {
+      final spec = parseOpenApiSpec(
+        _doc(
+          {
+            '/ops/stream': {
+              'post': _op(
+                'ops.stream',
+                responses: _streamResp({
+                  'message': _jsonString({
+                    r'$ref': '#/components/schemas/Tick',
+                  }),
+                  'close': null,
+                  'error': _jsonString({}),
+                }),
+              ),
+            },
+          },
+          components: {
+            'Tick': {
+              'type': 'object',
+              'properties': {
+                'n': {'type': 'integer'},
+              },
+              'required': ['n'],
+            },
+          },
+        ),
+      );
+      final output = spec.procedures.single.output as StreamOutputSpec;
+      expect(
+        output.event,
+        isA<RefSchema>().having((s) => s.name, 'name', 'Tick'),
+      );
+      expect(output.eventOptional, isFalse);
+      expect(output.returnSchema, isA<AnySchema>());
+      expect(output.returnOptional, isTrue);
+      expect(output.returnVoid, isFalse);
+    });
+
+    test('skips streams that send files', () {
+      final warnings = <String>[];
+      final spec = parseOpenApiSpec(
+        _doc({
+          '/files/stream': {
+            'post': _op(
+              'files.stream',
+              responses: _streamResp({
+                'message': _jsonString({
+                  'type': 'object',
+                  'properties': {
+                    'file': {'type': 'string', 'contentMediaType': '*/*'},
+                  },
+                }),
+              }),
+            ),
+          },
+        }),
+        onWarning: warnings.add,
+      );
+      expect(spec.procedures, isEmpty);
+      expect(warnings.single, contains('files.stream'));
+    });
+
+    test('fails on event streams it cannot read', () {
+      Matcher failsWith(String message) => throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          allOf(contains('ops.stream'), contains(message)),
+        ),
+      );
+      OpenApiSpec parse(Map<String, Object?> responses) => parseOpenApiSpec(
+        _doc({
+          '/ops/stream': {'post': _op('ops.stream', responses: responses)},
+        }),
+      );
+
+      expect(
+        () => parse({
+          '200': {
+            'description': 'OK',
+            'content': {
+              'text/event-stream': {
+                'schema': {'oneOf': <Object?>[]},
+              },
+            },
+          },
+        }),
+        failsWith('itemSchema'),
+      );
+      expect(() => parse(_streamResp({'close': null})), failsWith('`message`'));
+      expect(
+        () => parse(
+          _streamResp({
+            'message': {'type': 'string'},
+          }),
+        ),
+        failsWith('output.event'),
       );
     });
 

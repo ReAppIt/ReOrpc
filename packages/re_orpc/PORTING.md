@@ -7,8 +7,8 @@ upstream source. This file is the map.
 
 | Project | Version | Source |
 |---|---|---|
-| oRPC (`@orpc/client`, `@orpc/shared`) | `2.0.0-beta.55` | [`packages`](https://github.com/middleapi/orpc/tree/v2.0.0-beta.55/packages) |
-| Standard Server (`@standard-server/core`, `fetch`, `shared`) | `0.16.0` | [`packages`](https://github.com/middleapi/standard-server/tree/v0.16.0/packages) |
+| oRPC (`@orpc/client`, `@orpc/shared`) | `2.0.1` | [`packages`](https://github.com/middleapi/orpc/tree/v2.0.1/packages) |
+| Standard Server (`@standard-server/core`, `fetch`, `shared`) | `0.17.0` | [`packages`](https://github.com/middleapi/standard-server/tree/v0.17.0/packages) |
 
 `re_orpc` speaks the oRPC 2 wire format of these versions and is not compatible
 with oRPC 1.
@@ -69,7 +69,7 @@ hides raw `Interceptor` (which collides with Dio's `Interceptor`; callers use
 
 Unit tests mirror `lib/src/` under `test/`, porting the upstream `*.test.ts`
 suites beside each source file. Conformance tests under `test/conformance/` run
-against the real `@orpc/server` `2.0.0-beta.55` in `conformance/`.
+against the real `@orpc/server` `2.0.1` in `conformance/`.
 
 ## Intended differences from upstream
 

@@ -1100,6 +1100,43 @@ void main() {
     });
   });
 
+  group('serialized output', () {
+    final serializer = RPCJsonSerializer();
+
+    test('keeps values and key order when a later key is omitted', () {
+      final result = serializer.serializeJson({
+        'at': DateTime.utc(1970),
+        'skip': undefined,
+        'id': BigInt.one,
+        'name': 'a',
+      });
+
+      expect(
+        jsonEncode(result.json),
+        '{"at":"1970-01-01T00:00:00.000Z","id":"1","name":"a"}',
+      );
+      expect(result.meta, [
+        ['date', 'at'],
+        ['bigint', 'id'],
+      ]);
+    });
+
+    test('never shares containers with the input', () {
+      final item = {'a': 1};
+      final list = [item];
+      final nested = {'b': 'x'};
+      final input = {'list': list, 'nested': nested};
+      final json =
+          serializer.serializeJson(input).json! as Map<String, Object?>;
+
+      expect(json, input);
+      expect(json, isNot(same(input)));
+      expect(json['list'], isNot(same(list)));
+      expect((json['list']! as List<Object?>).single, isNot(same(item)));
+      expect(json['nested'], isNot(same(nested)));
+    });
+  });
+
   group('custom handlers', () {
     test('supports overriding default handlers', () {
       final serializer = RPCJsonSerializer(
