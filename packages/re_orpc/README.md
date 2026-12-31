@@ -3,17 +3,17 @@
 > [!NOTE]
 > **AI-written, human-reviewed.** AI wrote every line of this package as a port
 > of the official
-> [`oRPC`](https://github.com/middleapi/orpc/tree/v2.0.0-beta.55) 2 client
-> (`2.0.0-beta.55`) and
-> [`@standard-server/*`](https://github.com/middleapi/standard-server/tree/v0.16.0)
-> (`0.16.0`), and a human reviewed it. It is not affiliated with oRPC.
+> [`oRPC`](https://github.com/middleapi/orpc/tree/v2.0.1) 2 client
+> (`2.0.1`) and
+> [`@standard-server/*`](https://github.com/middleapi/standard-server/tree/v0.17.0)
+> (`0.17.0`), and a human reviewed it. It is not affiliated with oRPC.
 
 A pure-Dart client for [oRPC](https://orpc.dev) 2 over
 [`dio`](https://pub.dev/packages/dio) 5, for Flutter and plain Dart. It has typed
 calls and errors, native types, event streams, interceptors, retry and timeout
 plugins, and live queries.
 
-It speaks the wire protocol of oRPC `2.0.0-beta.55` and does not work with
+It speaks the wire protocol of oRPC `2.0.1` and does not work with
 oRPC 1. It runs on Android, iOS, Linux, macOS and Windows, not on the web.
 
 ## Installation
@@ -63,8 +63,8 @@ await writeFile('spec.json', `${JSON.stringify(spec, null, 2)}\n`)
 - To use the stable generator, import `OpenAPIGenerator` from `@orpc/openapi` and
   leave out `source`. A procedure without `.output()` then returns
   `Future<Object?>`.
-- Keep all `@orpc/*` packages on one 2.x version. oRPC 2 is still a beta on npm,
-  so name the version when you install: a plain `npm install` gets oRPC 1.
+- Keep all `@orpc/*` packages on one version, `2.0.1` or later. The generator
+  cannot read the event streams of a document from an older one.
 
 Commit the file in your Dart package as `orpc/spec.json`, then follow the
 [generator README](https://github.com/ReAppIt/ReOrpc/blob/main/packages/re_orpc_generator/README.md)

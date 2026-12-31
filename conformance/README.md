@@ -1,6 +1,6 @@
 # ReOrpc conformance server
 
-A real `@orpc/server` (`2.0.0-beta.55`) that the Dart client and the generated
+A real `@orpc/server` (`2.0.1`) that the Dart client and the generated
 example client are tested against.
 
 ## Running it

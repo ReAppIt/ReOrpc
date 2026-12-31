@@ -2,8 +2,8 @@
 
 > [!NOTE]
 > **AI-written, human-reviewed.** AI wrote every line of these packages as a port
-> of the official [`oRPC`](https://github.com/middleapi/orpc/tree/v2.0.0-beta.55)
-> 2 client (`2.0.0-beta.55`), and a human reviewed them. They are not affiliated
+> of the official [`oRPC`](https://github.com/middleapi/orpc/tree/v2.0.1)
+> 2 client (`2.0.1`), and a human reviewed them. They are not affiliated
 > with oRPC.
 
 [oRPC](https://orpc.dev) 2 for Dart and Flutter. Start with the

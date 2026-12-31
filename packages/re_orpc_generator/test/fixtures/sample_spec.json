@@ -1481,7 +1481,7 @@
             "description": "OK",
             "content": {
               "text/event-stream": {
-                "schema": {
+                "itemSchema": {
                   "oneOf": [
                     {
                       "type": "object",
@@ -1490,28 +1490,33 @@
                           "const": "message"
                         },
                         "data": {
-                          "type": "object",
-                          "properties": {
-                            "n": {
-                              "type": "number"
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {
+                            "type": "object",
+                            "properties": {
+                              "n": {
+                                "type": "number"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "x-native-type": "date"
+                              }
                             },
-                            "at": {
-                              "type": "string",
-                              "format": "date-time",
-                              "x-native-type": "date"
-                            }
-                          },
-                          "required": [
-                            "n",
-                            "at"
-                          ],
-                          "additionalProperties": false
+                            "required": [
+                              "n",
+                              "at"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1526,22 +1531,27 @@
                           "const": "close"
                         },
                         "data": {
-                          "type": "object",
-                          "properties": {
-                            "total": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "total"
-                          ],
-                          "additionalProperties": false
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {
+                            "type": "object",
+                            "properties": {
+                              "total": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "total"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1555,12 +1565,17 @@
                         "event": {
                           "const": "error"
                         },
-                        "data": {},
+                        "data": {
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {}
+                        },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1583,7 +1598,7 @@
             "description": "OK",
             "content": {
               "text/event-stream": {
-                "schema": {
+                "itemSchema": {
                   "oneOf": [
                     {
                       "type": "object",
@@ -1592,24 +1607,29 @@
                           "const": "message"
                         },
                         "data": {
-                          "type": "object",
-                          "properties": {
-                            "n": {
-                              "type": "integer",
-                              "minimum": -9007199254740991,
-                              "maximum": 9007199254740991
-                            }
-                          },
-                          "required": [
-                            "n"
-                          ],
-                          "additionalProperties": false
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {
+                            "type": "object",
+                            "properties": {
+                              "n": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "n"
+                            ],
+                            "additionalProperties": false
+                          }
                         },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1623,12 +1643,17 @@
                         "event": {
                           "const": "close"
                         },
-                        "data": {},
+                        "data": {
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {}
+                        },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1641,12 +1666,17 @@
                         "event": {
                           "const": "error"
                         },
-                        "data": {},
+                        "data": {
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {}
+                        },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1669,7 +1699,7 @@
             "description": "OK",
             "content": {
               "text/event-stream": {
-                "schema": {
+                "itemSchema": {
                   "oneOf": [
                     {
                       "type": "object",
@@ -1678,13 +1708,18 @@
                           "const": "message"
                         },
                         "data": {
-                          "$ref": "#/components/schemas/Task"
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {
+                            "$ref": "#/components/schemas/Task"
+                          }
                         },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1699,21 +1734,26 @@
                           "const": "close"
                         },
                         "data": {
-                          "type": "object",
-                          "properties": {
-                            "total": {
-                              "type": "number"
-                            }
-                          },
-                          "required": [
-                            "total"
-                          ]
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {
+                            "type": "object",
+                            "properties": {
+                              "total": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "total"
+                            ]
+                          }
                         },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1727,12 +1767,17 @@
                         "event": {
                           "const": "error"
                         },
-                        "data": {},
+                        "data": {
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {}
+                        },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1755,7 +1800,7 @@
             "description": "OK",
             "content": {
               "text/event-stream": {
-                "schema": {
+                "itemSchema": {
                   "oneOf": [
                     {
                       "type": "object",
@@ -1764,24 +1809,29 @@
                           "const": "message"
                         },
                         "data": {
-                          "type": "object",
-                          "properties": {
-                            "namespaces": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {
+                            "type": "object",
+                            "properties": {
+                              "namespaces": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
                               }
-                            }
-                          },
-                          "required": [
-                            "namespaces"
-                          ]
+                            },
+                            "required": [
+                              "namespaces"
+                            ]
+                          }
                         },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1796,13 +1846,18 @@
                           "const": "close"
                         },
                         "data": {
-                          "not": {}
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {
+                            "not": {}
+                          }
                         },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [
@@ -1815,12 +1870,17 @@
                         "event": {
                           "const": "error"
                         },
-                        "data": {},
+                        "data": {
+                          "type": "string",
+                          "contentMediaType": "application/json",
+                          "contentSchema": {}
+                        },
                         "id": {
                           "type": "string"
                         },
                         "retry": {
-                          "type": "number"
+                          "type": "integer",
+                          "minimum": 0
                         }
                       },
                       "required": [

@@ -264,18 +264,22 @@ final String _edgeCasesSpec = jsonEncode({
             'description': 'OK',
             'content': {
               'text/event-stream': {
-                'schema': {
+                'itemSchema': {
                   'oneOf': [
                     {
                       'type': 'object',
                       'properties': {
                         'event': {'const': 'message'},
                         'data': {
-                          'type': 'object',
-                          'properties': {
-                            'label': {'type': 'string'},
+                          'type': 'string',
+                          'contentMediaType': 'application/json',
+                          'contentSchema': {
+                            'type': 'object',
+                            'properties': {
+                              'label': {'type': 'string'},
+                            },
+                            'required': ['label'],
                           },
-                          'required': ['label'],
                         },
                       },
                       'required': ['event', 'data'],
@@ -284,7 +288,11 @@ final String _edgeCasesSpec = jsonEncode({
                       'type': 'object',
                       'properties': {
                         'event': {'const': 'close'},
-                        'data': {'type': 'null'},
+                        'data': {
+                          'type': 'string',
+                          'contentMediaType': 'application/json',
+                          'contentSchema': {'type': 'null'},
+                        },
                       },
                       'required': ['event', 'data'],
                     },

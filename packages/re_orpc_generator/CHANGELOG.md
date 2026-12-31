@@ -1,8 +1,8 @@
 ## 0.1.0
 
 - Initial release: `build_runner` generator for `@ORPCApi` that turns the
-  OpenAPI 3.2 JSON written by oRPC's `OpenAPIGenerator` into a typed Dart
-  client for `re_orpc`.
+  OpenAPI 3.2 JSON written by the `OpenAPIGenerator` of oRPC `2.0.1` or later
+  into a typed Dart client for `re_orpc`.
   - Generates the root client class (`Api` by default), nested router classes,
     procedure methods (`callProcedure`, `streamProcedure`), and per-procedure
     `<Procedure>Error` wrappers.
